@@ -128,16 +128,38 @@ effect was verified on your controller. `POST /lights/effect` accepts names
 numeric IDs are accepted but unverified; invalid names/IDs return HTTP 400.
 
 Effect speed accepts `percent` from 0 to 100. White accepts `warm_percent`
-from 0 (cool) through 50 (neutral, the default) to 100 (warm). White uses the
-protocol's temperature frame, **not** the native app's maximum-brightness
-dedicated-white-LED mode. Model support varies. These controls do not
+from 0 (cool) through 50 (neutral, the default) to 100 (warm). By default white
+uses the protocol's temperature frame. For RGB-only controllers such as the
+tested OA21 wallbars, configure simulated white in `~/.melk-led.toml`:
+
+```toml
+[white_modes]
+wallbar_left = "rgb"
+wallbar_right = "rgb"
+```
+
+Keys must be existing `[devices]` aliases. Valid values are `"rgb"` and
+`"temperature"`; unconfigured controllers keep `"temperature"`. Conflicting
+explicit settings for aliases of the same device are rejected. Selection
+also applies when targeting groups or the controller's raw UUID, and to
+CLI/scene/Hermes white commands using the configured manager. Direct
+`MelkDevice` users can pass `white_mode="rgb"` explicitly. Restart the API
+after configuration changes.
+
+RGB mode interpolates between cool `(160,205,255)`, neutral `(255,255,255)`,
+and warm `(255,165,70)`. This is **simulated white temperature**, not calibrated
+Kelvin or dedicated-white-LED output. It sends only RGB colour commands;
+it does not enable white channels. It matches the native app's tint anchors,
+but neither mode here implements its dedicated-white-LED maximum-brightness
+path. Native temperature support still varies by controller. These controls do not
 implicitly change power or brightness. Out-of-range speed/white requests
 return HTTP 422 without sending commands.
 
 `GET /scenes` remains a list of names. `GET /scenes/movie`, for example,
 returns the effective steps and `custom: true` if your TOML overrides it.
-Missing scenes return HTTP 404. `GET /devices` returns configured aliases
-and groups, not a live Bluetooth scan or current power/colour state.
+Missing scenes return HTTP 404. `GET /devices` returns configured aliases,
+groups, and each alias's effective `white_modes` (`rgb` or `temperature`),
+not a live Bluetooth scan or current power/colour state.
 
 Group commands now return HTTP 502 if **any** controller fails, identifying
 failed controllers instead of silently reporting partial success. Other
@@ -171,6 +193,8 @@ before you choose to run them. Previous light state cannot be restored.
 otherwise the lights remain at their last test state.
 
 Controls cover power, RGB, brightness, white temperature, and effect speed.
+The test records configured white modes and labels RGB checks as simulated
+white temperature. Restart an older API if it does not report white modes.
 Scenes are read from the running API, including your custom overrides.
 For a failed/partial scene, choose step-by-step diagnosis: rate a reference,
 then each primitive separately, without a reset between scene steps. This

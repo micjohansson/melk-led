@@ -6,6 +6,12 @@
 office = "AA:BB:CC:DD:EE:FF"
 desk   = "11:22:33:44:55:66"
 
+# Default is "temperature" (hardware white-temperature command).
+# For RGB-only controllers such as the tested OA21 wallbars, select "rgb"
+# for simulated warm/cool white. This affects white commands and scenes.
+[white_modes]
+# desk = "rgb"
+
 [groups]
 all  = ["office", "desk"]
 main = ["office"]

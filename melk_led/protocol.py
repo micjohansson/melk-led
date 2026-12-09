@@ -107,6 +107,21 @@ def color_temperature(warm_percent: int) -> bytes:
     return _frame(0x7E, 0x06, 0x05, 0x02, warm, cold, 0xFF, 0x08, 0xEF)
 
 
+def simulated_white_rgb(warm_percent: int) -> tuple[int, int, int]:
+    """Approximate white tint with RGB, not calibrated CCT/dedicated white LEDs.
+
+    Matches the native app's tint anchors: cool (160,205,255), neutral
+    (255,255,255), warm (255,165,70). Brightness remains a separate command.
+    """
+    warm = _clamp(warm_percent, 0, 100)
+    start, end, fraction = (
+        ((160, 205, 255), (255, 255, 255), warm / 50)
+        if warm <= 50 else
+        ((255, 255, 255), (255, 165, 70), (warm - 50) / 50)
+    )
+    return tuple(round(a + (b - a) * fraction) for a, b in zip(start, end))
+
+
 def white_leds() -> bytes:
     """Switch on the strip's dedicated white LEDs (MELK-OA10).
 

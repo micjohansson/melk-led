@@ -53,8 +53,12 @@ class MelkDevice:
         connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
         retries: int = DEFAULT_RETRIES,
         ble_device: Optional[BLEDevice] = None,
+        white_mode: str = "temperature",
     ) -> None:
+        if white_mode not in ("temperature", "rgb"):
+            raise ValueError("white_mode must be 'temperature' or 'rgb'")
         self.address = address
+        self.white_mode = white_mode
         self.name = name or address
         self._connect_timeout = connect_timeout
         self._retries = max(1, retries)
@@ -173,7 +177,10 @@ class MelkDevice:
         await self._send(protocol.brightness(percent))
 
     async def set_white(self, warm_percent: int = protocol.WHITE_NEUTRAL) -> None:
-        await self._send(protocol.color_temperature(warm_percent))
+        if self.white_mode == "rgb":
+            await self.set_color(*protocol.simulated_white_rgb(warm_percent))
+        else:
+            await self._send(protocol.color_temperature(warm_percent))
 
     async def set_effect(self, effect_id: int) -> None:
         await self._send(protocol.effect(effect_id))

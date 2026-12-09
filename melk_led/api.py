@@ -81,7 +81,7 @@ class EffectSpeedBody(TargetBody):
 
 
 class WhiteBody(TargetBody):
-    warm_percent: int = Field(default=50, ge=0, le=100, description="0 = cool, 50 = neutral, 100 = warm. Uses the temperature frame, not native-app maximum-brightness white.", examples=[50])
+    warm_percent: int = Field(default=50, ge=0, le=100, description="0 = cool, 50 = neutral, 100 = warm. Per-device white_modes selects hardware temperature (default) or simulated RGB tint. See GET /devices.", examples=[50])
 
 
 class HermesBody(BaseModel):
@@ -139,7 +139,8 @@ async def list_effects() -> dict:
 @app.get("/devices")
 async def list_devices() -> dict:
     cfg = manager().config
-    return {"devices": cfg.devices, "groups": cfg.groups}
+    return {"devices": cfg.devices, "groups": cfg.groups,
+            "white_modes": {alias: cfg.white_mode(address) for alias, address in cfg.devices.items()}}
 
 
 @app.post("/lights/on")
@@ -196,7 +197,7 @@ async def lights_effect_speed(body: EffectSpeedBody) -> dict:
 
 @app.post("/lights/white")
 async def lights_white(body: WhiteBody) -> dict:
-    """Set white temperature; model support varies. Does not change brightness."""
+    """Set hardware or simulated white temperature per device; brightness is unchanged."""
     await _guard(manager().set_white(body.target, body.warm_percent))
     return _ok(f"white({body.warm_percent})", body.target)
 

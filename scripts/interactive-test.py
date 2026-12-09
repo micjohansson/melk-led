@@ -54,7 +54,7 @@ def translate(step):
     return f"/lights/{endpoint}", body
 
 
-def describe(step):
+def describe(step, white_modes=None):
     op = step.get("op")
     if op == "on":
         return "Light is powered on (this alone may keep its previous colour/mode)."
@@ -66,6 +66,12 @@ def describe(step):
         return f"Brightness changes to {step.get('percent')}% of the current mode."
     if op == "white":
         warm = step.get("warm_percent")
+        if white_modes:
+            modes = set(white_modes.values())
+            if modes == {"rgb"}:
+                return f"Simulated RGB white tint: {warm}% warm (0 cool blue tint, 50 RGB white, 100 warm amber tint). No dedicated white channels."
+            if len(modes) > 1:
+                return f"White {warm}% warm: per-controller modes {white_modes}; RGB is simulated, temperature requires supported hardware."
         return f"White-temperature mode: {warm}% warm (0 cool, 50 neutral, 100 warm). Model support is unverified."
     if op == "effect":
         return f"Controller runs effect ID {step.get('effect_id')}; exact animation is model-dependent."
@@ -79,7 +85,7 @@ def describe(step):
 BASELINE = [action("off"), action("on"), action("color", r=255, g=255, b=255), action("brightness", percent=30)]
 
 
-def controls():
+def controls(white_modes=None):
     cases = [
         ("power-off", "Power off", [action("off")], "Light turns completely off."),
         ("power-on", "Power on", [action("off"), action("on")], "Light ends powered on."),
@@ -94,14 +100,36 @@ def controls():
         ("effect-slow", "Rainbow slow", [action("effect", effect_id=16), action("effect_speed", percent=20)], "Rainbow animation at a relatively slow speed; watch for several seconds."),
         ("effect-fast", "Rainbow fast", [action("effect", effect_id=16), action("effect_speed", percent=80)], "Rainbow animation faster than the previous slow test."),
     ]
-    return [{"id": key, "title": title, "commands": commands, "expected": expected} for key, title, commands, expected in cases]
+    return [{"id": key, "title": title, "commands": commands,
+             "expected": describe(commands[0], white_modes) if key.startswith("white-") else expected}
+            for key, title, commands, expected in cases]
+
+
+def target_white_modes(configuration, target, visiting=()):
+    """Resolve mode labels for nested groups, matching the backend's address lookup."""
+    if target in visiting:
+        raise ValueError("Cyclic target group in configuration")
+    devices = configuration.get("devices", {})
+    modes = configuration.get("white_modes", {})
+    if target in devices:
+        return {target: modes.get(target, "temperature")}
+    if target in configuration.get("groups", {}):
+        result = {}
+        for member in configuration["groups"][target]:
+            result.update(target_white_modes(configuration, member, (*visiting, target)))
+        return result
+    for alias, address in devices.items():
+        if address.lower() == target.lower():
+            return {alias: modes.get(alias, "temperature")}
+    return {target: "temperature"}
 
 
 class Session:
-    def __init__(self, api, target, report, output, *, ask=input, show=print):
+    def __init__(self, api, target, report, output, *, ask=input, show=print, white_modes=None):
         self.api, self.target, self.report, self.output = api, target, report, output
         self.ask, self.show = ask, show
         self.sent_any = False
+        self.white_modes = white_modes
 
     def save(self):
         self.output.parent.mkdir(parents=True, exist_ok=True)
@@ -195,7 +223,7 @@ class Session:
         for index, step in enumerate(scene["steps"], 1):
             self.case({"id": f"scene:{scene['name']}:step:{index}",
                        "title": f"{scene['name']} step {index}: {step.get('op')}",
-                       "commands": [step], "expected": describe(step)}, baseline=False)
+                       "commands": [step], "expected": describe(step, self.white_modes)}, baseline=False)
 
 
 def main(argv=None):
@@ -218,8 +246,12 @@ def main(argv=None):
     try:
         devices = api.request("/devices")
         report["configuration"] = devices
+        if "white_modes" not in devices:
+            raise ValueError("API does not report white modes. Restart the updated API before testing.")
         if args.target not in devices.get("devices", {}) and args.target not in devices.get("groups", {}):
             raise ValueError("Choose an alias/group from GET /devices so the report identifies the target.")
+        session.white_modes = target_white_modes(devices, args.target)
+        report["white_modes"] = session.white_modes
         scenes = []
         if args.only != "controls":
             names = args.scenes or api.request("/scenes")["scenes"]
@@ -228,20 +260,21 @@ def main(argv=None):
         print("Baselines reset off/on to clear previous modes. Scenes may set brightness up to 100% or run animations.")
         print("API success is separate from your visual verdict. Previous state cannot be restored.")
         print("Target:", args.target, "Group members:", devices.get("groups", {}).get(args.target, "single light"))
+        print("White modes:", session.white_modes, "(rgb = simulated white temperature)")
         print("Report:", output)
         report["status"] = "running"
         session.save()
         if args.only != "scenes":
-            for case in controls():
+            for case in controls(session.white_modes):
                 session.case(case)
         for scene in scenes:
             print("\nScene steps:")
             for step in scene["steps"]:
-                print(" -", describe(step))
+                print(" -", describe(step, session.white_modes))
             outcome = session.case({"id": f"scene:{scene['name']}", "title": f"Scene: {scene['name']}",
                 "custom": scene.get("custom", False), "steps": scene["steps"],
                 "commands": [action("scene", name=scene["name"])],
-                "expected": "Then ".join(describe(step) for step in scene["steps"]) or "No steps; no change expected."})
+                "expected": " Then ".join(describe(step, session.white_modes) for step in scene["steps"]) or "No steps; no change expected."})
             if outcome in ("partial", "fail", "api_error"):
                 if input("Diagnose this scene one step at a time? [y/N]: ").strip().lower() == "y":
                     session.diagnose(scene)

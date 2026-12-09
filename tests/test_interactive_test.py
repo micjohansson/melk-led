@@ -92,13 +92,24 @@ def test_effect_and_speed_translation_match_api_fields():
         interactive.translate({"op": "unknown"})
 
 
+def test_simulated_white_is_labelled_in_controls_and_scene_diagnostics():
+    modes = {"left": "rgb"}
+    assert "Simulated RGB" in interactive.describe({"op": "white", "warm_percent": 100}, modes)
+    assert "Simulated RGB" in next(c for c in interactive.controls(modes) if c["id"] == "white-cool")["expected"]
+    config = {"devices": {"left": "L", "strip": "S"}, "groups": {"all": ["left", "strip"]},
+              "white_modes": {"left": "rgb", "strip": "temperature"}}
+    selected = interactive.target_white_modes(config, "all")
+    assert selected == {"left": "rgb", "strip": "temperature"}
+    assert "per-controller" in interactive.describe({"op": "white", "warm_percent": 50}, selected)
+
+
 def test_main_interrupt_saves_results_and_attempts_off(tmp_path):
     output = tmp_path / "report.json"
     api = API()
 
     def request(path, body=None):
         api.calls.append((path, body))
-        return {"devices": {"left": "uuid"}, "groups": {}} if body is None else {"status": "ok"}
+        return {"devices": {"left": "uuid"}, "groups": {}, "white_modes": {"left": "temperature"}} if body is None else {"status": "ok"}
 
     api.request = request
     # Run the first control's baseline, then interrupt before applying the test.
