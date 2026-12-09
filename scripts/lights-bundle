@@ -14,6 +14,10 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 VENV_PY="$HERE/.venv/bin/python"
+if [[ ! -x "$VENV_PY" ]]; then
+    echo "error: create .venv and install melk-led first (see README.md)." >&2
+    exit 1
+fi
 VENV_SITE="$("$VENV_PY" -c 'import site; print([p for p in site.getsitepackages() if ".venv" in p][0])')"
 BASE_PREFIX="$("$VENV_PY" -c 'import sys; print(sys.base_prefix)')"
 APP="$BASE_PREFIX/Resources/Python.app"
@@ -38,6 +42,9 @@ done
 
 : > "$LOG"
 # -W waits for the app to exit so the log is complete before we print it.
-open -W --stdout "$LOG" --stderr "$LOG" "$APP" --args "$BOOT" "$VENV_SITE" "${ARGS[@]}" || true
+# A fresh instance avoids handing arguments to another running Python app.
+status=0
+open -n -W --stdout "$LOG" --stderr "$LOG" "$APP" --args "$BOOT" "$VENV_SITE" "${ARGS[@]}" || status=$?
 echo "----- output ($LOG) -----"
 cat "$LOG"
+exit "$status"
