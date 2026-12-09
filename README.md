@@ -143,6 +143,52 @@ Group commands now return HTTP 502 if **any** controller fails, identifying
 failed controllers instead of silently reporting partial success. Other
 members may already have changed; commands are not rolled back.
 
+### Interactive visual checks
+
+To verify what the lights actually display, run the guided test against the
+updated API. Quit MelkLED/phone control apps; keep the API running. Start
+with one configured device alias so observations identify the controller:
+
+```bash
+.venv/bin/python scripts/interactive-test.py --target wallbar_left --off-after
+```
+
+It describes each expected change and waits before sending commands. For
+each case you can mark **works**, **partial**, **failed**, retry, skip, or
+quit. Add notes about what you saw; for a group, say which member differed.
+HTTP success/errors and visual observations are saved separately after
+each result, including interrupted sessions. Reports are JSON files under
+`hardware-test-results/` (ignored by Git); `--output` selects another path
+and refuses to overwrite an existing report.
+
+Before each full test, a reference sequence powers the selected target
+off/on, selects RGB white, and sets brightness to 30%. You confirm whether
+that reference appears correctly before the test command. This clears
+previous effects/white state and records reference problems separately.
+Tests can set brightness up to 100%; scene effects/animations are described
+before you choose to run them. Previous light state cannot be restored.
+`--off-after` attempts to turn the target off when finished or interrupted;
+otherwise the lights remain at their last test state.
+
+Controls cover power, RGB, brightness, white temperature, and effect speed.
+Scenes are read from the running API, including your custom overrides.
+For a failed/partial scene, choose step-by-step diagnosis: rate a reference,
+then each primitive separately, without a reset between scene steps. This
+helps distinguish unsupported white/brightness commands from problems
+with a scene's command sequence; it does not automatically change scenes.
+
+To focus on scenes, or only a few names:
+
+```bash
+.venv/bin/python scripts/interactive-test.py --target wallbar_left \
+  --only scenes --scenes warm cool movie --off-after
+```
+
+Use `--only controls` for primitive checks. After individual controllers,
+repeat with `--target wallbars` to compare group behaviour. The report
+contains controller aliases/UUIDs and your observations; review it before
+sharing publicly.
+
 ### Measure colour-update responsiveness
 
 Before implementing visual/music sync, measure repeated commands through

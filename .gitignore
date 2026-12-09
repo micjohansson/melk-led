@@ -6,6 +6,7 @@ __pycache__/
 build/
 dist/
 benchmark-results/
+hardware-test-results/
 .DS_Store
 
 # Xcode / macOS app

@@ -142,6 +142,8 @@ App conventions:
 - `scripts/benchmark-api.py` — opt-in HTTP/write timing trials; plan-only by
   default, cannot measure visible LED latency. Do not equate timings with
   hardware frame acknowledgements.
+- `scripts/interactive-test.py` — human-rated API hardware checks, with
+  fresh references, scene-step diagnosis, and local JSON observation reports.
 - `tests/` — offline unit tests (no hardware).
 
 ## macOS Bluetooth (TCC) — the launch story
