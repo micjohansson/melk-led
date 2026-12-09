@@ -139,6 +139,9 @@ App conventions:
 - `melk_led/cli.py` — `lights ...` command.
 - `melk_led/api.py` — FastAPI REST + `/hermes` endpoint.
 - `scripts/selftest.py` — visible hardware protocol verification.
+- `scripts/benchmark-api.py` — opt-in HTTP/write timing trials; plan-only by
+  default, cannot measure visible LED latency. Do not equate timings with
+  hardware frame acknowledgements.
 - `tests/` — offline unit tests (no hardware).
 
 ## macOS Bluetooth (TCC) — the launch story

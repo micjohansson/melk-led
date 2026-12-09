@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+benchmark-results/
 .DS_Store
 
 # Xcode / macOS app

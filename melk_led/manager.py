@@ -7,7 +7,7 @@ import logging
 from typing import Awaitable, Callable
 
 from .config import Config
-from .device import MelkDevice
+from .device import MelkDevice, MelkError
 from . import scenes
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,8 +46,8 @@ class MelkManager:
         errors = [(d.name, r) for d, r in zip(devices, results) if isinstance(r, Exception)]
         for name, err in errors:
             _LOGGER.error("%s: %s", name, err)
-        if errors and len(errors) == len(devices):
-            raise errors[0][1]
+        if errors:
+            raise MelkError("; ".join(f"{name}: {err}" for name, err in errors))
 
     # -- command surface (mirrors MelkDevice) -----------------------------
 
@@ -68,6 +68,9 @@ class MelkManager:
 
     async def set_effect(self, target: str, effect_id: int) -> None:
         await self._fan_out(target, lambda d: d.set_effect(effect_id))
+
+    async def set_effect_speed(self, target: str, percent: int) -> None:
+        await self._fan_out(target, lambda d: d.set_effect_speed(percent))
 
     async def scene(self, target: str, name: str) -> None:
         catalog = scenes.all_scenes(self.config.scenes)

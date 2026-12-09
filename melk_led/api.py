@@ -44,13 +44,18 @@ async def lifespan(app: FastAPI):
         _manager = None
 
 
-app = FastAPI(title="melk-led", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="melk-led", version="0.1.0", lifespan=lifespan,
+    description=("Local Bluetooth light control. GET endpoints describe configuration and "
+                 "the software catalogue; they do not query hardware capabilities or state. "
+                 "Quit MelkLED and other light-control apps before sending commands."),
+)
 
 
 # -- request models --------------------------------------------------------
 
 class TargetBody(BaseModel):
-    target: str = Field(default="all", description="alias, group, or MAC")
+    target: str = Field(default="all", description="Configured alias/group, or device MAC/UUID", examples=["wallbars"])
 
 
 class ColorBody(TargetBody):
@@ -68,7 +73,15 @@ class SceneBody(TargetBody):
 
 
 class EffectBody(TargetBody):
-    effect: str = Field(description="effect id or name, e.g. RAINBOW_CYCLE")
+    effect: str | int = Field(description="Name from GET /effects, or numeric ID (0–255). Unlisted IDs are unverified.", examples=["RAINBOW_CYCLE", 16])
+
+
+class EffectSpeedBody(TargetBody):
+    percent: int = Field(ge=0, le=100, description="Effect animation speed, not brightness", examples=[60])
+
+
+class WhiteBody(TargetBody):
+    warm_percent: int = Field(default=50, ge=0, le=100, description="0 = cool, 50 = neutral, 100 = warm. Uses the temperature frame, not native-app maximum-brightness white.", examples=[50])
 
 
 class HermesBody(BaseModel):
@@ -98,6 +111,29 @@ async def health() -> dict:
 @app.get("/scenes")
 async def list_scenes() -> dict:
     return {"scenes": sorted(all_scenes(manager().config.scenes))}
+
+
+@app.get("/scenes/{name}")
+async def scene_details(name: str) -> dict:
+    """Inspect scene steps, including configuration overrides, without changing lights."""
+    catalog = all_scenes(manager().config.scenes)
+    if name not in catalog:
+        raise HTTPException(status_code=404, detail=f"unknown scene {name!r}")
+    return {"name": name, "custom": name in manager().config.scenes, "steps": catalog[name]}
+
+
+@app.get("/effects")
+async def list_effects() -> dict:
+    """List software-defined effects; individual controller support must be tested."""
+    return {
+        "source": "software_catalogue",
+        "effects": [
+            {"id": int(effect), "name": effect.name,
+             "label": effect.name.replace("_", " ").title(),
+             "documented": not effect.name.startswith("EFFECT_")}
+            for effect in protocol.Effect
+        ],
+    }
 
 
 @app.get("/devices")
@@ -145,8 +181,24 @@ async def lights_effect(body: EffectBody) -> dict:
             effect_id = int(protocol.Effect[body.effect.upper()])
         except KeyError:
             raise HTTPException(status_code=400, detail=f"unknown effect {body.effect!r}")
+    if not 0 <= effect_id <= 255:
+        raise HTTPException(status_code=400, detail="effect ID must be between 0 and 255")
     await _guard(manager().set_effect(body.target, effect_id))
     return _ok(f"effect({body.effect})", body.target)
+
+
+@app.post("/lights/effect-speed")
+async def lights_effect_speed(body: EffectSpeedBody) -> dict:
+    """Adjust the running built-in effect's speed (0–100)."""
+    await _guard(manager().set_effect_speed(body.target, body.percent))
+    return _ok(f"effect_speed({body.percent})", body.target)
+
+
+@app.post("/lights/white")
+async def lights_white(body: WhiteBody) -> dict:
+    """Set white temperature; model support varies. Does not change brightness."""
+    await _guard(manager().set_white(body.target, body.warm_percent))
+    return _ok(f"white({body.warm_percent})", body.target)
 
 
 @app.post("/hermes")

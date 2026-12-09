@@ -107,10 +107,81 @@ melk-led-api          # serves http://127.0.0.1:8765
 | POST | `/lights/brightness` | `{"target":"all","percent":40}` |
 | POST | `/lights/scene` | `{"target":"office","name":"movie"}` |
 | POST | `/lights/effect` | `{"target":"office","effect":"RAINBOW_CYCLE"}` |
+| POST | `/lights/effect-speed` | `{"target":"office","percent":60}` |
+| POST | `/lights/white` | `{"target":"office","warm_percent":50}` |
 | POST | `/hermes` | `{"command":"office lights on"}` |
 | GET | `/scenes`, `/devices`, `/health` | — |
+| GET | `/effects` | Software effect catalogue: names, IDs, labels |
+| GET | `/scenes/{name}` | Scene steps and whether configuration overrides it |
 
 `target` defaults to `all` if omitted.
+
+Open `http://127.0.0.1:8765/docs` for interactive API documentation. Restart
+the API after updating the checkout; an already-running server keeps its
+previous code loaded.
+
+`GET /effects` lists software-defined effects, not capabilities queried from
+the connected controllers. The `documented` flag distinguishes named effects
+from the unknown `EFFECT_02`–`EFFECT_05` placeholders; it does **not** mean the
+effect was verified on your controller. `POST /lights/effect` accepts names
+(case-insensitive), numeric strings, or integer IDs from 0 to 255. Unlisted
+numeric IDs are accepted but unverified; invalid names/IDs return HTTP 400.
+
+Effect speed accepts `percent` from 0 to 100. White accepts `warm_percent`
+from 0 (cool) through 50 (neutral, the default) to 100 (warm). White uses the
+protocol's temperature frame, **not** the native app's maximum-brightness
+dedicated-white-LED mode. Model support varies. These controls do not
+implicitly change power or brightness. Out-of-range speed/white requests
+return HTTP 422 without sending commands.
+
+`GET /scenes` remains a list of names. `GET /scenes/movie`, for example,
+returns the effective steps and `custom: true` if your TOML overrides it.
+Missing scenes return HTTP 404. `GET /devices` returns configured aliases
+and groups, not a live Bluetooth scan or current power/colour state.
+
+Group commands now return HTTP 502 if **any** controller fails, identifying
+failed controllers instead of silently reporting partial success. Other
+members may already have changed; commands are not rolled back.
+
+### Measure colour-update responsiveness
+
+Before implementing visual/music sync, measure repeated commands through
+the API. This measures HTTP round-trip and Bluetooth write completion; the
+controllers do not acknowledge visible frame delivery, so it cannot measure
+optical latency or prove that every colour was displayed.
+
+With the API running and MelkLED/phone control apps closed, preview a test:
+
+```bash
+.venv/bin/python scripts/benchmark-api.py --target wallbar_left
+```
+
+Without `--run` this only prints the plan and sends **no requests**. To run:
+
+```bash
+.venv/bin/python scripts/benchmark-api.py --target wallbar_left \
+  --rates 1 2 5 --seconds 5 --run --off-after \
+  --output benchmark-results/left.json
+```
+
+Use an alias/group from your own configuration. The test powers the target
+on, sets brightness to 20% by default (`--brightness` changes it), and sends
+slowly changing colours at each requested update rate. Without `--off-after`
+it leaves the target powered on at the last colour; previous state cannot
+be read/restored. `--off-after` also attempts to turn it off on failure or
+interruption. Connection/initial setup is reported separately from trials.
+
+The report includes completed commands per second, median/p95 round-trip
+times, and writes taking longer than the requested interval. Commands run
+sequentially: slow writes reduce the rate rather than queuing catch-up
+bursts. A failed command stops further trials. Timing accepts up to 10 Hz
+and 60 seconds per trial; these are test-tool limits, not hardware ratings.
+Results under `benchmark-results/` are ignored by Git.
+
+Test one light first, then the group, and visually check smoothness and
+whether the bars track together. Group timings include the slowest member;
+they cannot measure inter-controller visual skew. Screen/window/audio
+capture and automatic sync are not implemented yet.
 
 ## Hermes integration (Phase 6)
 
