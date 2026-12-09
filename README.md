@@ -28,6 +28,48 @@ pip install -e ".[api,dev]"
 
 ## Quick start
 
+### Optional macOS launcher apps
+
+After installing into `.venv`, build local launcher apps with:
+
+```bash
+.venv/bin/python scripts/macos-launchers.py build
+open "dist/LED Launchers"
+```
+
+Drag the three generated apps to Applications, then find them with Spotlight
+or add them to the Dock:
+
+- **Start LED API** quits MelkLED to release Bluetooth connections, starts
+  the localhost API, and shows live logs in Terminal. If a melk-led API is
+  already running, it opens its documentation instead of starting another.
+- **Stop LED API** requests shutdown of bundled API processes started from
+  this checkout. It does not stop servers from another checkout.
+- **Scan LED Controllers** quits MelkLED and shows a fresh controller scan.
+  Stop the API first, and close any phone app connected to the lights.
+
+These are locally ad-hoc-signed launcher apps, not notarized distributions.
+They use the checkout's `.venv` and framework `Python.app`; complete the
+[Bluetooth setup](#macos-how-to-run-ble-commands) before controlling hardware.
+They do not patch Python or change permissions automatically. Keep the
+checkout in place after building; if you move it, rebuild the launchers.
+To rebuild, first remove the old generated apps from `dist/LED Launchers`.
+Logs are refreshed per run under `~/Library/Logs/MelkLED/`.
+
+The same actions can be run directly:
+
+```bash
+.venv/bin/python scripts/macos-launchers.py start
+.venv/bin/python scripts/macos-launchers.py stop
+.venv/bin/python scripts/macos-launchers.py scan
+```
+
+When switching from launchers built from another checkout, use that
+installation's Stop app first. The original native app is separate: quit
+the API before opening MelkLED again. No login service is installed.
+
+### CLI commands
+
 ```bash
 # 1. Find your controllers (grab the address column):
 lights scan
