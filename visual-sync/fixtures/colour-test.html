@@ -14,7 +14,7 @@
   .half span { font-weight: 700; text-shadow: 0 1px 3px #000; }
 </style>
 <main><div class="half" id="left" style="background:#ff0000"><span>LEFT</span></div><div class="half" id="right" style="background:#0000ff"><span>RIGHT</span></div></main>
-<header><span>Melk sync test · left/right halves</span><button id="swap">Swap sides</button><button id="black">Black</button><button id="reset">Reset</button></header>
+<header><span>Melk sync test · B black · D dim · R reset</span><button id="swap">Swap sides</button><button id="black">Black</button><button id="dim">Dim grey</button><button id="reset">Reset</button></header>
 <script>
   const left = document.getElementById('left');
   const right = document.getElementById('right');
@@ -24,6 +24,15 @@
     right.style.background = color;
   };
   document.getElementById('black').onclick = () => { left.style.background = right.style.background = '#000'; };
+  document.getElementById('dim').onclick = () => { left.style.background = right.style.background = '#333'; };
   document.getElementById('reset').onclick = () => { left.style.background = '#ff0000'; right.style.background = '#0000ff'; };
+  document.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (!['b', 'd', 'r'].includes(key)) return;
+    document.querySelector('header').style.visibility = key === 'r' ? 'visible' : 'hidden';
+    document.querySelectorAll('.half span').forEach(label => label.style.visibility = key === 'r' ? 'visible' : 'hidden');
+    document.getElementById(key === 'b' ? 'black' : key === 'd' ? 'dim' : 'reset').click();
+  });
 </script>
 </html>

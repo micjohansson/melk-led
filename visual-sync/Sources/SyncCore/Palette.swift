@@ -13,6 +13,7 @@ public struct SampleColor: Equatable, Codable, Sendable {
     }
 
     public var hex: String { String(format: "#%02X%02X%02X", r, g, b) }
+    public var isBlack: Bool { r == 0 && g == 0 && b == 0 }
 
     public func smoothed(from previous: SampleColor, retention: Double) -> SampleColor {
         let keep = min(0.95, max(0, retention))
@@ -20,6 +21,23 @@ public struct SampleColor: Equatable, Codable, Sendable {
             Int((Double(old) * keep + Double(new) * (1 - keep)).rounded())
         }
         return SampleColor(mix(previous.r, r), mix(previous.g, g), mix(previous.b, b))
+    }
+}
+
+public struct LightOutput: Equatable, Sendable {
+    public let color: SampleColor
+    public let brightness: Int
+
+    /// Separate HSV-style intensity from hue so brightness isn't attenuated twice.
+    public init(sample: SampleColor, ceiling: Int) {
+        let peak = max(sample.r, sample.g, sample.b)
+        let cap = min(100, max(0, ceiling))
+        brightness = Int((Double(cap) * Double(peak) / 255).rounded())
+        guard peak > 0 else { color = SampleColor(0,0,0); return }
+        func normalise(_ channel: Int) -> Int {
+            Int((Double(channel) * 255 / Double(peak)).rounded())
+        }
+        color = SampleColor(normalise(sample.r), normalise(sample.g), normalise(sample.b))
     }
 }
 
@@ -32,10 +50,10 @@ public struct Palette: Equatable, Sendable {
         self.right = right
     }
 
-    public func smoothed(from previous: Palette?, retention: Double) -> Palette {
+    public func smoothed(from previous: Palette?, retention: Double, blackIsImmediate: Bool = false) -> Palette {
         guard let previous else { return self }
-        return Palette(left: left.smoothed(from: previous.left, retention: retention),
-                       right: right.smoothed(from: previous.right, retention: retention))
+        return Palette(left: blackIsImmediate && left.isBlack ? left : left.smoothed(from: previous.left, retention: retention),
+                       right: blackIsImmediate && right.isBlack ? right : right.smoothed(from: previous.right, retention: retention))
     }
 }
 

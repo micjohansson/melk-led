@@ -166,6 +166,8 @@ One selected source, two distinct configured aliases, at most one sequential
 frame/pair in progress. Stop/cancellation checks guard every frame/request;
 the server may still complete a received BLE command. Stopping leaves last
 light state. Do not claim optical latency or exact controller synchronisation.
+Optional brightness following uses max-channel intensity, normalised RGB and
+per-side brightness ceilings; exact black bypasses smoothing and requests 0%.
 
 ## macOS Bluetooth (TCC) — the launch story
 

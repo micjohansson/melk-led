@@ -12,6 +12,7 @@ final class SyncStore {
     var rightTarget = ""
     var sendToLights = false
     var brightness = 20.0
+    var followBrightness = false
     var smoothing = 0.65
     var cropInset = 0.0
     private(set) var palette: Palette?
@@ -73,6 +74,7 @@ final class SyncStore {
         let output = sendToLights
         let left = leftTarget, right = rightTarget
         let level = Int(brightness)
+        let follow = followBrightness
         let retention = smoothing, inset = cropInset
         running = true
         errorMessage = nil
@@ -96,7 +98,7 @@ final class SyncStore {
                 if output {
                     let config = try await self.api.devices()
                     let selectedMapping = try LightMapping(left: left, right: right, devices: config.devices)
-                    try await self.api.prepare(selectedMapping, brightness: level)
+                    try await self.api.prepare(selectedMapping, brightness: follow ? 0 : level)
                     mapping = selectedMapping
                 }
                 try Task.checkCancellation()
@@ -119,9 +121,9 @@ final class SyncStore {
                     let image = try await self.capture.image(from: activeSource)
                     try Task.checkCancellation()
                     let sample = try PaletteSampler.sample(image, inset: inset)
-                    let smoothed = sample.smoothed(from: self.palette, retention: retention)
+                    let smoothed = sample.smoothed(from: self.palette, retention: retention, blackIsImmediate: follow)
                     self.palette = smoothed
-                    if let mapping { try await self.api.send(smoothed, to: mapping) }
+                    if let mapping { try await self.api.send(smoothed, to: mapping, followingBrightness: follow ? level : nil) }
                     try Task.checkCancellation()
                     self.completedFrames += 1
                     let completed = ProcessInfo.processInfo.systemUptime

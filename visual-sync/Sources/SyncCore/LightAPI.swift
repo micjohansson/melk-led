@@ -77,9 +77,18 @@ public actor LightAPI {
         }
     }
 
-    public func send(_ palette: Palette, to mapping: LightMapping) async throws {
+    public func send(_ palette: Palette, to mapping: LightMapping, followingBrightness ceiling: Int? = nil) async throws {
         // One pair at a time: no overlapping frames or catch-up backlog.
-        for (target, color) in [(mapping.left, palette.left), (mapping.right, palette.right)] {
+        for (target, sample) in [(mapping.left, palette.left), (mapping.right, palette.right)] {
+            let color: SampleColor
+            if let ceiling {
+                let output = LightOutput(sample: sample, ceiling: ceiling)
+                // Dim before changing colour; black explicitly requests 0%.
+                _ = try await request("lights/brightness", body: ["target": target, "percent": output.brightness])
+                color = output.color
+            } else {
+                color = sample
+            }
             _ = try await request("lights/color", body: ["target": target, "r": color.r, "g": color.g, "b": color.b])
         }
     }

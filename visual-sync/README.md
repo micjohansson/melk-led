@@ -55,16 +55,28 @@ crop or smoothing. There is no automatic start or saved capture-source choice.
   or video borders; this is not an arbitrary rectangle selector.
 - **Smoothing** is previous-colour retention. At 0% each sampled frame is used
   directly; the initial 65% produces gentler transitions at the cost of lag.
-- **Brightness** sets a fixed controller brightness once per start. Dark
-  pixels still lower the RGB values, so black content produces black output.
+- **Brightness** sets a fixed controller brightness once per start when
+  **Dim lights with darker colours** is off (the default).
+- Enable **Dim lights with darker colours** to make the slider a maximum
+  brightness. Each side's intensity is its brightest RGB channel divided by
+  255; for example, a half-intensity colour with an 80% ceiling requests 40%.
+  Hue/saturation are preserved by normalising RGB before applying brightness,
+  avoiding double dimming. This is sampled intensity, not calibrated luminance.
+  Black explicitly requests 0% and bypasses smoothing on the next update;
+  other changes follow the smoothing setting. Near-black values may round
+  to 0% because brightness is expressed as integer percentages. Swatches show
+  sampled colours plus the target brightness for checking output in preview.
+  Startup uses 0% until the first frame when this mode is enabled.
 - Frames are captured at small resolution with ScreenCaptureKit, converted
   to sRGB, and spatially averaged. Pixels are processed in memory; screenshots
   and video are not saved or sent to the API. Only RGB numbers are sent to
   `127.0.0.1:8765`.
-- Capture and the two colour requests run sequentially with a 200 ms minimum
+- Capture and the colour requests run sequentially with a 200 ms minimum
   frame interval. If work is slow, updates slow down; no frame queue or
   catch-up burst is created. Left/right writes are not atomic or guaranteed
   to appear simultaneously. The UI's rate includes capture and API work.
+  Brightness following adds a brightness request before each side's colour
+  request. These extra writes also count toward the frame's timing budget.
 - Source availability is checked about every two seconds. A disappearing or
   minimised window, capture error, or API error stops the run. Reopen/select
   the source and restart explicitly. An API request already received by the
@@ -85,6 +97,10 @@ check. Browser chrome can slightly affect averages; try a small inset crop.
 2. Output: connect the API, verify alias assignments, enable output, then
    repeat. Both bars should match their respective halves.
 3. Try Black, then Reset. Test smoothing at 65% and compare transition lag.
+   Stop, enable brightness following, and repeat. Black should show target
+   brightness 0%; Dim grey should dim both sides. Keyboard B/D hides fixture
+   controls/text while selecting black/dim grey; R restores the page. Crop
+   out browser chrome to sample a fully black region.
 4. Stop and verify updates stop. Restart with a display source, then a window
    source. Move/resize the window and check which content is followed.
 5. Close/minimise the source window; the run should stop with an explanation.
@@ -102,7 +118,9 @@ swift test --package-path visual-sync --scratch-path build/visual-sync
 Tests use synthetic sRGB images and a mock HTTP transport. They cover channel
 order, left/right regions, inset crop, black/transparent pixels, smoothing,
 mapping validation, command payloads, and stopping the remaining writes after
-an API failure. They do not request screen access or change real lights.
+an API failure. Brightness tests check intensity/ceiling mapping, colour
+normalisation, independent side levels and exact-black smoothing bypass.
+They do not request screen access or change real lights.
 
 ## Prototype limits
 

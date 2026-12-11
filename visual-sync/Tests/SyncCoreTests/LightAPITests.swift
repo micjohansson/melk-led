@@ -106,4 +106,24 @@ final class LightAPITests: XCTestCase {
             XCTFail("Expected rejection")
         } catch { XCTAssertTrue(error.localizedDescription.contains("confirm")) }
     }
+
+    func testFollowingBrightnessDimsEachSideAndExplicitlyZerosBlack() async throws {
+        var commands: [(String, [String: Any])] = []
+        MockProtocol.handler = { request in
+            commands.append((request.url!.path, try MockProtocol.body(request)))
+            return (200, "{\"status\":\"ok\"}")
+        }
+        let mapping = try LightMapping(left: "left", right: "right", devices: ["left":"L", "right":"R"])
+        try await makeAPI().send(Palette(left: SampleColor(128,0,0), right: SampleColor(0,0,0)),
+                                 to: mapping, followingBrightness: 80)
+        XCTAssertEqual(commands.map { $0.0 }, ["/lights/brightness", "/lights/color", "/lights/brightness", "/lights/color"])
+        XCTAssertEqual(commands[0].1["target"] as? String, "left")
+        XCTAssertEqual(commands[0].1["percent"] as? Int, 40)
+        XCTAssertEqual(commands[1].1["r"] as? Int, 255)
+        XCTAssertEqual(commands[2].1["target"] as? String, "right")
+        XCTAssertEqual(commands[2].1["percent"] as? Int, 0)
+        XCTAssertEqual(commands[3].1["r"] as? Int, 0)
+        XCTAssertEqual(commands[3].1["g"] as? Int, 0)
+        XCTAssertEqual(commands[3].1["b"] as? Int, 0)
+    }
 }

@@ -57,4 +57,25 @@ final class PaletteTests: XCTestCase {
         XCTAssertThrowsError(try LightMapping(left: "left", right: "right", devices: ["left":"UUID", "right":"uuid"]))
         XCTAssertThrowsError(try LightMapping(left: "missing", right: "right", devices: ["right":"UUID"]))
     }
+
+    func testBrightnessFollowsIntensityWithoutDimmingRGBTwice() {
+        XCTAssertEqual(LightOutput(sample: SampleColor(0,0,0), ceiling: 80).brightness, 0)
+        XCTAssertEqual(LightOutput(sample: SampleColor(255,255,255), ceiling: 80).brightness, 80)
+        let darkRed = LightOutput(sample: SampleColor(128,0,0), ceiling: 80)
+        XCTAssertEqual(darkRed.brightness, 40)
+        XCTAssertEqual(darkRed.color, SampleColor(255,0,0))
+        let tint = LightOutput(sample: SampleColor(64,32,16), ceiling: 100)
+        XCTAssertEqual(tint.color, SampleColor(255,128,64))
+        XCTAssertEqual(tint.brightness, 25)
+        XCTAssertEqual(LightOutput(sample: SampleColor(255,0,0), ceiling: 200).brightness, 100)
+    }
+
+    func testBlackBypassesSmoothingOnlyOnTheBlackSideWhenEnabled() {
+        let previous = Palette(left: SampleColor(255,255,255), right: SampleColor(0,0,255))
+        let next = Palette(left: SampleColor(0,0,0), right: SampleColor(255,0,0))
+        let output = next.smoothed(from: previous, retention: 0.8, blackIsImmediate: true)
+        XCTAssertEqual(output.left, SampleColor(0,0,0))
+        XCTAssertEqual(output.right, SampleColor(51,0,204))
+        XCTAssertEqual(next.smoothed(from: previous, retention: 0.8).left, SampleColor(204,204,204))
+    }
 }

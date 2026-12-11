@@ -46,10 +46,13 @@ struct ContentView: View {
                             .disabled(store.loadingDevices)
                     }
                     HStack {
-                        Text("Brightness")
+                        Text(store.followBrightness ? "Maximum brightness" : "Brightness")
                         Slider(value: $store.brightness, in: 1...100, step: 1)
                         Text("\(Int(store.brightness))%").monospacedDigit().frame(width: 110)
                     }
+                    Toggle("Dim lights with darker colours", isOn: $store.followBrightness)
+                    Text("When enabled, each side follows its sampled intensity up to the brightness limit. A fully black sample requests 0% immediately; other changes are smoothed.")
+                        .font(.caption).foregroundStyle(.secondary)
                     Text("Start LED API first and keep MelkLED closed. Output powers on the assigned lights. Stopping keeps their last colour and brightness.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -97,6 +100,10 @@ struct ContentView: View {
             VStack(alignment: .leading) {
                 Text(title).font(.headline)
                 Text(color?.hex ?? "Waiting for preview").font(.caption.monospaced()).foregroundStyle(.secondary)
+                if let color {
+                    Text("Target brightness: \(store.followBrightness ? LightOutput(sample: color, ceiling: Int(store.brightness)).brightness : Int(store.brightness))%")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
         }
