@@ -1,7 +1,7 @@
 # Melk Visual Sync prototype
 
 A native macOS 14+ companion app that samples a display or window and sends
-left/right colours through the existing local LED API. The API owns Bluetooth;
+left/right colours to assigned devices/groups through the existing local LED API. The API owns Bluetooth;
 this app never connects directly to the controllers. Keep the original MelkLED
 app and phone controller apps closed while using light output.
 
@@ -36,17 +36,25 @@ MelkVisualSync; it does not stop/start the API or the original MelkLED app.
 4. Leave **Send colours to lights** off and click **Start preview**. The two
    swatches show the smoothed averages of the left/right halves of the source.
 5. Stop the preview. Click **Connect API** and check the device assignments.
-   They are individual aliases from `/devices`, not groups; both sides must
-   refer to distinct physical controllers.
+   Each side's menu supports multiple device aliases and groups from `/devices`.
+   Nested groups are expanded; repeated physical controllers on one side are
+   updated once. A controller cannot appear on both sides. An unused side can
+   be cleared, for example to let the whole `wallbars` group follow the left
+   half only. Use aliases in group membership; raw-address members and names
+   shared by a device and group must be corrected in the API configuration.
 6. Enable **Send colours to lights**, keep the initial brightness at 20%,
-   then click **Start sync**. Both assigned lights are powered on and set to
+   then click **Start sync**. Assigned lights are powered on and set to
    the chosen brightness. Colours follow the source at up to 5 updates/sec.
 7. **Stop** (Command-period) stops further requests. Lights keep their last
    colour/brightness; no previous state can be read or restored. Closing the
    last window quits the companion. The API remains available for other use.
 
-Settings are locked during a run; stop to change source, mapping, brightness,
-crop or smoothing. There is no automatic start or saved capture-source choice.
+Brightness (0–100%), dimming mode, crop and smoothing can be adjusted during
+preview or sync; each new frame uses the current values. Switching from dimming
+to fixed brightness restores the slider's fixed level on every assigned device.
+Stop to change the source, assignments, or preview/output mode. Selections and
+group membership are resolved again when starting. There is no automatic start
+or saved capture-source choice.
 
 ## Controls and behaviour
 
@@ -76,7 +84,9 @@ crop or smoothing. There is no automatic start or saved capture-source choice.
   catch-up burst is created. Left/right writes are not atomic or guaranteed
   to appear simultaneously. The UI's rate includes capture and API work.
   Brightness following adds a brightness request before each side's colour
-  request. These extra writes also count toward the frame's timing budget.
+  request per device. Fixed brightness changes are sent once per change.
+  More devices and extra writes count toward the same frame timing budget;
+  achieved rate may fall below 5 Hz rather than accumulating queued frames.
 - Source availability is checked about every two seconds. A disappearing or
   minimised window, capture error, or API error stops the run. Reopen/select
   the source and restart explicitly. An API request already received by the
@@ -121,10 +131,13 @@ mapping validation, command payloads, and stopping the remaining writes after
 an API failure. Brightness tests check intensity/ceiling mapping, colour
 normalisation, independent side levels and exact-black smoothing bypass.
 They do not request screen access or change real lights.
+Group tests cover nested expansion, physical-address deduplication, cross-side
+overlap rejection, cycles, unknown/empty groups, and one unused side.
 
 ## Prototype limits
 
-Only one visual source feeds two controllers. Entire-screen and onscreen
+One visual source feeds two regions, each assigned to one or more controllers.
+Entire-screen and onscreen
 window capture support local video players and stream-player/OBS projector
 windows when macOS allows their content to be captured. Protected video may
 be blank. There is no direct stream URL/OBS integration, music/audio capture,

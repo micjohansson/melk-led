@@ -126,4 +126,24 @@ final class LightAPITests: XCTestCase {
         XCTAssertEqual(commands[3].1["g"] as? Int, 0)
         XCTAssertEqual(commands[3].1["b"] as? Int, 0)
     }
+
+    func testMultiDeviceSidesReceiveTheirOwnColourAndBrightness() async throws {
+        var commands: [(String, [String: Any])] = []
+        MockProtocol.handler = { request in
+            commands.append((request.url!.path, try MockProtocol.body(request)))
+            return (200, "{\"status\":\"ok\"}")
+        }
+        let mapping = try LightMapping(left: [.group("pair"), .device("a")], right: [.device("c")],
+            devices: ["a":"A","b":"B","c":"C"], groups: ["pair":["a","b"]])
+        let api = makeAPI()
+        try await api.send(Palette(left: SampleColor(128,0,0), right: SampleColor(0,0,0)), to: mapping, followingBrightness: 80)
+        XCTAssertEqual(commands.count, 6)
+        XCTAssertEqual(commands.filter { $0.0 == "/lights/brightness" }.map { $0.1["percent"] as? Int }, [40,40,0])
+        XCTAssertEqual(commands.filter { $0.0 == "/lights/color" }.map { $0.1["target"] as? String }, ["a","b","c"])
+        // A live switch back to fixed mode must restore one level on every light.
+        commands.removeAll()
+        try await api.setBrightness(35, for: mapping)
+        XCTAssertEqual(commands.count, 3)
+        XCTAssertEqual(commands.map { $0.1["percent"] as? Int }, [35,35,35])
+    }
 }

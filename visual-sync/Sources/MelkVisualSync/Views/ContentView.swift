@@ -24,6 +24,7 @@ struct ContentView: View {
                         Button("Refresh sources") { Task { await store.refreshSources() } }
                             .disabled(store.loadingSources)
                     }
+                    .disabled(store.busy)
                     Text("Grant Screen Recording access when asked. This app's windows are excluded from display sampling. Captured pixels stay in memory.")
                         .font(.caption).foregroundStyle(.secondary)
                     HStack {
@@ -38,16 +39,22 @@ struct ContentView: View {
                     }
                 }
                 Section("Light output") {
-                    Toggle("Send colours to lights", isOn: $store.sendToLights)
+                    Toggle("Send colours to lights", isOn: $store.sendToLights).disabled(store.busy)
                     HStack {
-                        targetPicker("Left side", selection: $store.leftTarget)
-                        targetPicker("Right side", selection: $store.rightTarget)
+                        targetMenu("Left side", selection: $store.leftTargets)
+                        targetMenu("Right side", selection: $store.rightTargets)
                         Button("Connect API") { Task { await store.refreshDevices() } }
                             .disabled(store.loadingDevices)
                     }
+                    .disabled(store.busy)
+                    Text("Choose multiple items in each side's menu. Leave an unused side empty; a controller can belong to only one side.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if store.sendToLights, let issue = store.mappingIssue {
+                        Text(issue).font(.caption).foregroundStyle(.orange)
+                    }
                     HStack {
                         Text(store.followBrightness ? "Maximum brightness" : "Brightness")
-                        Slider(value: $store.brightness, in: 1...100, step: 1)
+                        Slider(value: $store.brightness, in: 0...100, step: 1)
                         Text("\(Int(store.brightness))%").monospacedDigit().frame(width: 110)
                     }
                     Toggle("Dim lights with darker colours", isOn: $store.followBrightness)
@@ -58,7 +65,8 @@ struct ContentView: View {
                 }
             }
             .formStyle(.grouped)
-            .disabled(store.busy)
+            Text("Brightness, dimming, smoothing and crop apply live. Stop before changing source or light assignments.")
+                .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 swatch("Left half", color: store.palette?.left)
                 swatch("Right half", color: store.palette?.right)
@@ -84,11 +92,32 @@ struct ContentView: View {
         .onDisappear { store.stop() }
     }
 
-    private func targetPicker(_ title: String, selection: Binding<String>) -> some View {
-        Picker(title, selection: selection) {
-            Text("Choose light").tag("")
-            ForEach(store.aliases, id: \.self) { Text($0).tag($0) }
+    private func targetMenu(_ title: String, selection: Binding<Set<LightTarget>>) -> some View {
+        Menu {
+            Section("Devices") {
+                ForEach(store.aliases, id: \.self) { alias in
+                    targetToggle(alias, target: .device(alias), selection: selection)
+                }
+            }
+            Section("Groups") {
+                ForEach(store.groups.keys.sorted(), id: \.self) { group in
+                    targetToggle(group, target: .group(group), selection: selection)
+                }
+            }
+            Divider()
+            Button("Clear selection") { selection.wrappedValue = [] }
+        } label: {
+            Text("\(title): \(selection.wrappedValue.isEmpty ? "Choose lights" : selection.wrappedValue.map(\.name).sorted().joined(separator: ", "))")
+                .lineLimit(1)
         }
+        .help("Select one or more devices or groups. Overlapping selections on the same side are deduplicated.")
+    }
+
+    private func targetToggle(_ title: String, target: LightTarget, selection: Binding<Set<LightTarget>>) -> some View {
+        Toggle(title, isOn: Binding(get: { selection.wrappedValue.contains(target) }, set: { enabled in
+            if enabled { selection.wrappedValue.insert(target) }
+            else { selection.wrappedValue.remove(target) }
+        }))
     }
 
     private func swatch(_ title: String, color: SampleColor?) -> some View {

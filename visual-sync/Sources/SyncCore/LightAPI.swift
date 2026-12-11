@@ -12,19 +12,63 @@ public enum SyncError: LocalizedError {
     }
 }
 
+public enum LightTarget: Hashable, Sendable {
+    case device(String)
+    case group(String)
+    public var name: String {
+        switch self { case .device(let name), .group(let name): return name }
+    }
+}
+
 public struct LightMapping: Sendable {
-    public let left: String
-    public let right: String
+    public let left: [String]
+    public let right: [String]
+    public var all: [String] { left + right }
 
     public init(left: String, right: String, devices: [String: String]) throws {
-        guard let leftAddress = devices[left], let rightAddress = devices[right] else {
-            throw SyncError.message("Choose a configured device for each side, then reconnect to the API.")
+        try self.init(left: [.device(left)], right: [.device(right)], devices: devices, groups: [:])
+    }
+
+    public init(left: [LightTarget], right: [LightTarget], devices: [String: String], groups: [String: [String]]) throws {
+        func expand(_ targets: [LightTarget]) throws -> [(String, String)] {
+            var result: [(String, String)] = []
+            var seen = Set<String>()
+            func device(_ name: String) throws {
+                guard let address = devices[name] else {
+                    throw SyncError.message("Unknown device \(name). Groups must contain configured device aliases.")
+                }
+                guard groups[name] == nil else {
+                    throw SyncError.message("\(name) names both a device and a group. Rename one in the API configuration.")
+                }
+                if seen.insert(address.lowercased()).inserted { result.append((name, address.lowercased())) }
+            }
+            func group(_ name: String, visiting: Set<String>) throws {
+                guard !visiting.contains(name) else { throw SyncError.message("Cyclic group: \(name).") }
+                guard let members = groups[name], !members.isEmpty else {
+                    throw SyncError.message("Group \(name) is missing or empty.")
+                }
+                for member in members {
+                    if groups[member] != nil { try group(member, visiting: visiting.union([name])) }
+                    else { try device(member) }
+                }
+            }
+            for target in targets {
+                switch target {
+                case .device(let name): try device(name)
+                case .group(let name): try group(name, visiting: [])
+                }
+            }
+            return result
         }
-        guard leftAddress.lowercased() != rightAddress.lowercased() else {
-            throw SyncError.message("Left and right must be different controllers.")
+        let leftDevices = try expand(left), rightDevices = try expand(right)
+        guard !leftDevices.isEmpty || !rightDevices.isEmpty else {
+            throw SyncError.message("Choose at least one device or group. An unused side can be empty.")
         }
-        self.left = left
-        self.right = right
+        guard Set(leftDevices.map { $0.1 }).isDisjoint(with: rightDevices.map { $0.1 }) else {
+            throw SyncError.message("A controller is assigned to both sides. Remove the overlapping device or group.")
+        }
+        self.left = leftDevices.map { $0.0 }
+        self.right = rightDevices.map { $0.0 }
     }
 }
 
@@ -71,15 +115,22 @@ public actor LightAPI {
     }
 
     public func prepare(_ mapping: LightMapping, brightness: Int) async throws {
-        for target in [mapping.left, mapping.right] {
+        for target in mapping.all {
             _ = try await request("lights/on", body: ["target": target])
             _ = try await request("lights/brightness", body: ["target": target, "percent": min(100, max(0, brightness))])
         }
     }
 
+    public func setBrightness(_ percent: Int, for mapping: LightMapping) async throws {
+        for target in mapping.all {
+            _ = try await request("lights/brightness", body: ["target": target, "percent": min(100, max(0, percent))])
+        }
+    }
+
     public func send(_ palette: Palette, to mapping: LightMapping, followingBrightness ceiling: Int? = nil) async throws {
         // One pair at a time: no overlapping frames or catch-up backlog.
-        for (target, sample) in [(mapping.left, palette.left), (mapping.right, palette.right)] {
+        let outputs = mapping.left.map { ($0, palette.left) } + mapping.right.map { ($0, palette.right) }
+        for (target, sample) in outputs {
             let color: SampleColor
             if let ceiling {
                 let output = LightOutput(sample: sample, ceiling: ceiling)

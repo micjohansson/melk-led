@@ -162,12 +162,16 @@ memory and send only RGB values to localhost.
 - `Tests/SyncCoreTests/`: synthetic pixel and mock-network checks, no hardware.
 - `script/build_and_run.sh`: root build/bundle/launch path; Codex Run action.
 
-One selected source, two distinct configured aliases, at most one sequential
+One selected source, two regions assigned to devices/groups, at most one sequential
 frame/pair in progress. Stop/cancellation checks guard every frame/request;
 the server may still complete a received BLE command. Stopping leaves last
 light state. Do not claim optical latency or exact controller synchronisation.
 Optional brightness following uses max-channel intensity, normalised RGB and
 per-side brightness ceilings; exact black bypasses smoothing and requests 0%.
+Brightness, dimming, crop and smoothing are read live per frame. Source/output
+mode and assignments stay fixed per run. Expand nested groups, deduplicate by
+physical address within each side, and reject cross-side overlaps before any
+light command. One side may be empty, but not both. Group members must be aliases.
 
 ## macOS Bluetooth (TCC) — the launch story
 

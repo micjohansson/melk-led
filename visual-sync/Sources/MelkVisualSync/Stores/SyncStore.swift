@@ -8,8 +8,9 @@ final class SyncStore {
     var sources: [CaptureSource] = []
     var selectedSource = ""
     var aliases: [String] = []
-    var leftTarget = ""
-    var rightTarget = ""
+    var leftTargets: Set<LightTarget> = []
+    var rightTargets: Set<LightTarget> = []
+    var groups: [String: [String]] = [:]
     var sendToLights = false
     var brightness = 20.0
     var followBrightness = false
@@ -27,12 +28,25 @@ final class SyncStore {
 
     @ObservationIgnored private let capture = CaptureService()
     @ObservationIgnored private let api = LightAPI()
+    private var configuredDevices: [String: String] = [:]
     @ObservationIgnored private var runTask: Task<Void, Never>?
 
     var busy: Bool { running || stopping }
     var canStart: Bool {
         !busy && !loadingSources && !loadingDevices && !selectedSource.isEmpty
-            && (!sendToLights || (!leftTarget.isEmpty && !rightTarget.isEmpty && leftTarget != rightTarget))
+            && (!sendToLights || mappingIssue == nil)
+    }
+
+    private func mapping(using devices: [String: String], groups: [String: [String]]) throws -> LightMapping {
+        func ordered(_ targets: Set<LightTarget>) -> [LightTarget] {
+            targets.sorted { String(describing: $0) < String(describing: $1) }
+        }
+        return try LightMapping(left: ordered(leftTargets), right: ordered(rightTargets), devices: devices, groups: groups)
+    }
+
+    var mappingIssue: String? {
+        do { _ = try mapping(using: configuredDevices, groups: groups); return nil }
+        catch { return error.localizedDescription }
     }
 
     func refreshSources() async {
@@ -58,9 +72,14 @@ final class SyncStore {
         do {
             let configuration = try await api.devices()
             aliases = configuration.devices.keys.sorted()
-            if !aliases.contains(leftTarget) { leftTarget = aliases.first ?? "" }
-            if !aliases.contains(rightTarget) || rightTarget == leftTarget {
-                rightTarget = aliases.first(where: { $0 != leftTarget }) ?? ""
+            configuredDevices = configuration.devices
+            groups = configuration.groups
+            let available = Set(aliases.map(LightTarget.device) + groups.keys.map(LightTarget.group))
+            leftTargets.formIntersection(available)
+            rightTargets.formIntersection(available)
+            if leftTargets.isEmpty, let first = aliases.first { leftTargets = [.device(first)] }
+            if rightTargets.isEmpty, let next = aliases.first(where: { !leftTargets.contains(.device($0)) }) {
+                rightTargets = [.device(next)]
             }
             errorMessage = nil
             status = "LED API connected. Check the left and right assignments."
@@ -72,10 +91,6 @@ final class SyncStore {
     func start() {
         guard canStart, let source = sources.first(where: { $0.id == selectedSource }) else { return }
         let output = sendToLights
-        let left = leftTarget, right = rightTarget
-        let level = Int(brightness)
-        let follow = followBrightness
-        let retention = smoothing, inset = cropInset
         running = true
         errorMessage = nil
         palette = nil
@@ -93,12 +108,15 @@ final class SyncStore {
                 // Confirm usable capture before powering on any lights.
                 let firstImage = try await self.capture.image(from: source)
                 try Task.checkCancellation()
-                self.palette = try PaletteSampler.sample(firstImage, inset: inset)
+                self.palette = try PaletteSampler.sample(firstImage, inset: self.cropInset)
                 var mapping: LightMapping?
+                var fixedBrightness: Int?
                 if output {
                     let config = try await self.api.devices()
-                    let selectedMapping = try LightMapping(left: left, right: right, devices: config.devices)
-                    try await self.api.prepare(selectedMapping, brightness: follow ? 0 : level)
+                    let selectedMapping = try self.mapping(using: config.devices, groups: config.groups)
+                    let initialLevel = self.followBrightness ? 0 : Int(self.brightness)
+                    try await self.api.prepare(selectedMapping, brightness: initialLevel)
+                    fixedBrightness = self.followBrightness ? nil : initialLevel
                     mapping = selectedMapping
                 }
                 try Task.checkCancellation()
@@ -120,10 +138,19 @@ final class SyncStore {
                     }
                     let image = try await self.capture.image(from: activeSource)
                     try Task.checkCancellation()
+                    // Snapshot live controls once per frame, before any API await.
+                    let inset = self.cropInset, retention = self.smoothing
+                    let follow = self.followBrightness, level = Int(self.brightness)
                     let sample = try PaletteSampler.sample(image, inset: inset)
                     let smoothed = sample.smoothed(from: self.palette, retention: retention, blackIsImmediate: follow)
                     self.palette = smoothed
-                    if let mapping { try await self.api.send(smoothed, to: mapping, followingBrightness: follow ? level : nil) }
+                    if let mapping {
+                        if !follow, fixedBrightness != level {
+                            try await self.api.setBrightness(level, for: mapping)
+                        }
+                        try await self.api.send(smoothed, to: mapping, followingBrightness: follow ? level : nil)
+                        fixedBrightness = follow ? nil : level
+                    }
                     try Task.checkCancellation()
                     self.completedFrames += 1
                     let completed = ProcessInfo.processInfo.systemUptime
