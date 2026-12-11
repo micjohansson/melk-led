@@ -1,0 +1,118 @@
+# Melk Visual Sync prototype
+
+A native macOS 14+ companion app that samples a display or window and sends
+left/right colours through the existing local LED API. The API owns Bluetooth;
+this app never connects directly to the controllers. Keep the original MelkLED
+app and phone controller apps closed while using light output.
+
+## Build and open
+
+From the repository root, with Xcode and its command-line tools available:
+
+```bash
+./script/build_and_run.sh
+```
+
+The Codex **Run** action uses the same script. The app bundle is generated at
+`dist/Melk Visual Sync.app`; it is locally ad-hoc signed. No Python packages
+are needed to build the companion app. The existing LED API still needs its
+Python environment and Bluetooth setup.
+
+Build without opening with `--build-only`, or use `--verify` to build, open,
+and check the process. `--debug` opens the bundled executable in LLDB;
+`--logs` streams process logs. The script stops only a previous instance of
+MelkVisualSync; it does not stop/start the API or the original MelkLED app.
+
+## First use
+
+1. Start LED API. Keep MelkLED closed. Preview alone does not need the API.
+2. In Melk Visual Sync, click **Refresh sources**. Grant Screen Recording
+   access if macOS asks. If necessary enable Melk Visual Sync in System
+   Settings → Privacy & Security → Screen & System Audio Recording, then
+   quit/reopen the app and refresh again. The name of this settings pane
+   varies by macOS version.
+3. Choose a display or a named onscreen window. The companion's own windows
+   are excluded from display sampling and the window list.
+4. Leave **Send colours to lights** off and click **Start preview**. The two
+   swatches show the smoothed averages of the left/right halves of the source.
+5. Stop the preview. Click **Connect API** and check the device assignments.
+   They are individual aliases from `/devices`, not groups; both sides must
+   refer to distinct physical controllers.
+6. Enable **Send colours to lights**, keep the initial brightness at 20%,
+   then click **Start sync**. Both assigned lights are powered on and set to
+   the chosen brightness. Colours follow the source at up to 5 updates/sec.
+7. **Stop** (Command-period) stops further requests. Lights keep their last
+   colour/brightness; no previous state can be read or restored. Closing the
+   last window quits the companion. The API remains available for other use.
+
+Settings are locked during a run; stop to change source, mapping, brightness,
+crop or smoothing. There is no automatic start or saved capture-source choice.
+
+## Controls and behaviour
+
+- **Inset crop** removes the same fraction from each source edge, then splits
+  the remaining area into left/right halves. Use it to reduce window chrome
+  or video borders; this is not an arbitrary rectangle selector.
+- **Smoothing** is previous-colour retention. At 0% each sampled frame is used
+  directly; the initial 65% produces gentler transitions at the cost of lag.
+- **Brightness** sets a fixed controller brightness once per start. Dark
+  pixels still lower the RGB values, so black content produces black output.
+- Frames are captured at small resolution with ScreenCaptureKit, converted
+  to sRGB, and spatially averaged. Pixels are processed in memory; screenshots
+  and video are not saved or sent to the API. Only RGB numbers are sent to
+  `127.0.0.1:8765`.
+- Capture and the two colour requests run sequentially with a 200 ms minimum
+  frame interval. If work is slow, updates slow down; no frame queue or
+  catch-up burst is created. Left/right writes are not atomic or guaranteed
+  to appear simultaneously. The UI's rate includes capture and API work.
+- Source availability is checked about every two seconds. A disappearing or
+  minimised window, capture error, or API error stops the run. Reopen/select
+  the source and restart explicitly. An API request already received by the
+  server may finish after Stop; this client cannot revoke a server-side BLE
+  command. Previously changed lights are not rolled back after an error.
+
+## Manual smoke test
+
+```bash
+open visual-sync/fixtures/colour-test.html
+```
+
+Choose that browser window as the source, with 0% smoothing for the first
+check. Browser chrome can slightly affect averages; try a small inset crop.
+
+1. Preview: left should be red, right blue. Swap sides on the page and check
+   that the swatches swap. The lights should remain unchanged in preview mode.
+2. Output: connect the API, verify alias assignments, enable output, then
+   repeat. Both bars should match their respective halves.
+3. Try Black, then Reset. Test smoothing at 65% and compare transition lag.
+4. Stop and verify updates stop. Restart with a display source, then a window
+   source. Move/resize the window and check which content is followed.
+5. Close/minimise the source window; the run should stop with an explanation.
+   Stop the API during light output and verify the error stops further updates.
+
+The fixture has no external assets or network calls. It is an aid for visual
+checks, not an optical latency measurement.
+
+## Automated checks
+
+```bash
+swift test --package-path visual-sync --scratch-path build/visual-sync
+```
+
+Tests use synthetic sRGB images and a mock HTTP transport. They cover channel
+order, left/right regions, inset crop, black/transparent pixels, smoothing,
+mapping validation, command payloads, and stopping the remaining writes after
+an API failure. They do not request screen access or change real lights.
+
+## Prototype limits
+
+Only one visual source feeds two controllers. Entire-screen and onscreen
+window capture support local video players and stream-player/OBS projector
+windows when macOS allows their content to be captured. Protected video may
+be blank. There is no direct stream URL/OBS integration, music/audio capture,
+alert priority/override handling, per-pixel strip control, saved profiles,
+automatic reconnect/resume, or calibrated HDR/colour-temperature processing.
+HDR content may look different after sRGB conversion. Long-term reliability,
+CPU use, capture permissions and physical visual sync need user testing.
+
+Capture API reference: [Apple ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit).
