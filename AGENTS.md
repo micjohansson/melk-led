@@ -135,10 +135,18 @@ App conventions:
 - `melk_led/manager.py` — `MelkManager`: multi-device pool, group fan-out.
 - `melk_led/scenes.py` — built-in modes (movie/pet/gaming/…) + scene engine.
 - `melk_led/config.py` — `~/.melk-led.toml` (aliases, groups, custom scenes).
+- `[white_modes]` config maps device aliases to `rgb` (simulated white tint)
+  or `temperature` (default). Manager-created devices apply this to all white
+  operations, including scenes; preserve the default for untested controllers.
 - `melk_led/nlu.py` — deterministic natural-language parser for Hermes.
 - `melk_led/cli.py` — `lights ...` command.
 - `melk_led/api.py` — FastAPI REST + `/hermes` endpoint.
 - `scripts/selftest.py` — visible hardware protocol verification.
+- `scripts/benchmark-api.py` — opt-in HTTP/write timing trials; plan-only by
+  default, cannot measure visible LED latency. Do not equate timings with
+  hardware frame acknowledgements.
+- `scripts/interactive-test.py` — human-rated API hardware checks, with
+  fresh references, scene-step diagnosis, and local JSON observation reports.
 - `tests/` — offline unit tests (no hardware).
 
 ## macOS Bluetooth (TCC) — the launch story

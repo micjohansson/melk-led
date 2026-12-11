@@ -107,10 +107,151 @@ melk-led-api          # serves http://127.0.0.1:8765
 | POST | `/lights/brightness` | `{"target":"all","percent":40}` |
 | POST | `/lights/scene` | `{"target":"office","name":"movie"}` |
 | POST | `/lights/effect` | `{"target":"office","effect":"RAINBOW_CYCLE"}` |
+| POST | `/lights/effect-speed` | `{"target":"office","percent":60}` |
+| POST | `/lights/white` | `{"target":"office","warm_percent":50}` |
 | POST | `/hermes` | `{"command":"office lights on"}` |
 | GET | `/scenes`, `/devices`, `/health` | — |
+| GET | `/effects` | Software effect catalogue: names, IDs, labels |
+| GET | `/scenes/{name}` | Scene steps and whether configuration overrides it |
 
 `target` defaults to `all` if omitted.
+
+Open `http://127.0.0.1:8765/docs` for interactive API documentation. Restart
+the API after updating the checkout; an already-running server keeps its
+previous code loaded.
+
+`GET /effects` lists software-defined effects, not capabilities queried from
+the connected controllers. The `documented` flag distinguishes named effects
+from the unknown `EFFECT_02`–`EFFECT_05` placeholders; it does **not** mean the
+effect was verified on your controller. `POST /lights/effect` accepts names
+(case-insensitive), numeric strings, or integer IDs from 0 to 255. Unlisted
+numeric IDs are accepted but unverified; invalid names/IDs return HTTP 400.
+
+Effect speed accepts `percent` from 0 to 100. White accepts `warm_percent`
+from 0 (cool) through 50 (neutral, the default) to 100 (warm). By default white
+uses the protocol's temperature frame. For RGB-only controllers such as the
+tested OA21 wallbars, configure simulated white in `~/.melk-led.toml`:
+
+```toml
+[white_modes]
+wallbar_left = "rgb"
+wallbar_right = "rgb"
+```
+
+Keys must be existing `[devices]` aliases. Valid values are `"rgb"` and
+`"temperature"`; unconfigured controllers keep `"temperature"`. Conflicting
+explicit settings for aliases of the same device are rejected. Selection
+also applies when targeting groups or the controller's raw UUID, and to
+CLI/scene/Hermes white commands using the configured manager. Direct
+`MelkDevice` users can pass `white_mode="rgb"` explicitly. Restart the API
+after configuration changes.
+
+RGB mode interpolates between cool `(160,205,255)`, neutral `(255,255,255)`,
+and warm `(255,165,70)`. This is **simulated white temperature**, not calibrated
+Kelvin or dedicated-white-LED output. It sends only RGB colour commands;
+it does not enable white channels. It matches the native app's tint anchors,
+but neither mode here implements its dedicated-white-LED maximum-brightness
+path. Native temperature support still varies by controller. These controls do not
+implicitly change power or brightness. Out-of-range speed/white requests
+return HTTP 422 without sending commands.
+
+`GET /scenes` remains a list of names. `GET /scenes/movie`, for example,
+returns the effective steps and `custom: true` if your TOML overrides it.
+Missing scenes return HTTP 404. `GET /devices` returns configured aliases,
+groups, and each alias's effective `white_modes` (`rgb` or `temperature`),
+not a live Bluetooth scan or current power/colour state.
+
+Group commands now return HTTP 502 if **any** controller fails, identifying
+failed controllers instead of silently reporting partial success. Other
+members may already have changed; commands are not rolled back.
+
+### Interactive visual checks
+
+To verify what the lights actually display, run the guided test against the
+updated API. Quit MelkLED/phone control apps; keep the API running. Start
+with one configured device alias so observations identify the controller:
+
+```bash
+.venv/bin/python scripts/interactive-test.py --target wallbar_left --off-after
+```
+
+It describes each expected change and waits before sending commands. For
+each case you can mark **works**, **partial**, **failed**, retry, skip, or
+quit. Add notes about what you saw; for a group, say which member differed.
+HTTP success/errors and visual observations are saved separately after
+each result, including interrupted sessions. Reports are JSON files under
+`hardware-test-results/` (ignored by Git); `--output` selects another path
+and refuses to overwrite an existing report.
+
+Before each full test, a reference sequence powers the selected target
+off/on, selects RGB white, and sets brightness to 30%. You confirm whether
+that reference appears correctly before the test command. This clears
+previous effects/white state and records reference problems separately.
+Tests can set brightness up to 100%; scene effects/animations are described
+before you choose to run them. Previous light state cannot be restored.
+`--off-after` attempts to turn the target off when finished or interrupted;
+otherwise the lights remain at their last test state.
+
+Controls cover power, RGB, brightness, white temperature, and effect speed.
+The test records configured white modes and labels RGB checks as simulated
+white temperature. Restart an older API if it does not report white modes.
+Scenes are read from the running API, including your custom overrides.
+For a failed/partial scene, choose step-by-step diagnosis: rate a reference,
+then each primitive separately, without a reset between scene steps. This
+helps distinguish unsupported white/brightness commands from problems
+with a scene's command sequence; it does not automatically change scenes.
+
+To focus on scenes, or only a few names:
+
+```bash
+.venv/bin/python scripts/interactive-test.py --target wallbar_left \
+  --only scenes --scenes warm cool movie --off-after
+```
+
+Use `--only controls` for primitive checks. After individual controllers,
+repeat with `--target wallbars` to compare group behaviour. The report
+contains controller aliases/UUIDs and your observations; review it before
+sharing publicly.
+
+### Measure colour-update responsiveness
+
+Before implementing visual/music sync, measure repeated commands through
+the API. This measures HTTP round-trip and Bluetooth write completion; the
+controllers do not acknowledge visible frame delivery, so it cannot measure
+optical latency or prove that every colour was displayed.
+
+With the API running and MelkLED/phone control apps closed, preview a test:
+
+```bash
+.venv/bin/python scripts/benchmark-api.py --target wallbar_left
+```
+
+Without `--run` this only prints the plan and sends **no requests**. To run:
+
+```bash
+.venv/bin/python scripts/benchmark-api.py --target wallbar_left \
+  --rates 1 2 5 --seconds 5 --run --off-after \
+  --output benchmark-results/left.json
+```
+
+Use an alias/group from your own configuration. The test powers the target
+on, sets brightness to 20% by default (`--brightness` changes it), and sends
+slowly changing colours at each requested update rate. Without `--off-after`
+it leaves the target powered on at the last colour; previous state cannot
+be read/restored. `--off-after` also attempts to turn it off on failure or
+interruption. Connection/initial setup is reported separately from trials.
+
+The report includes completed commands per second, median/p95 round-trip
+times, and writes taking longer than the requested interval. Commands run
+sequentially: slow writes reduce the rate rather than queuing catch-up
+bursts. A failed command stops further trials. Timing accepts up to 10 Hz
+and 60 seconds per trial; these are test-tool limits, not hardware ratings.
+Results under `benchmark-results/` are ignored by Git.
+
+Test one light first, then the group, and visually check smoothness and
+whether the bars track together. Group timings include the slowest member;
+they cannot measure inter-controller visual skew. Screen/window/audio
+capture and automatic sync are not implemented yet.
 
 ## Hermes integration (Phase 6)
 

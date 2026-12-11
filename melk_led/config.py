@@ -37,6 +37,26 @@ class Config:
     devices: dict[str, str] = field(default_factory=dict)  # alias -> MAC
     groups: dict[str, list[str]] = field(default_factory=dict)  # group -> aliases
     scenes: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    white_modes: dict[str, str] = field(default_factory=dict)  # alias -> temperature | rgb
+
+    def __post_init__(self) -> None:
+        by_address: dict[str, str] = {}
+        for alias, mode in self.white_modes.items():
+            if alias not in self.devices:
+                raise ValueError(f"white_modes: unknown device alias {alias!r}")
+            if mode not in ("temperature", "rgb"):
+                raise ValueError(f"white_modes.{alias} must be 'temperature' or 'rgb'")
+            address = self.devices[alias].lower()
+            if address in by_address and by_address[address] != mode:
+                raise ValueError(f"conflicting white modes for device {alias!r}")
+            by_address[address] = mode
+
+    def white_mode(self, address: str) -> str:
+        """Choose the configured mode even when addressed through a group/raw UUID."""
+        for alias, mode in self.white_modes.items():
+            if self.devices[alias].lower() == address.lower():
+                return mode
+        return "temperature"
 
     def resolve(self, target: str) -> list[str]:
         """Resolve an alias, group, or raw MAC into a list of MAC addresses."""
@@ -72,4 +92,5 @@ def load(path: Path | None = None) -> Config:
         devices=dict(raw.get("devices") or {}),
         groups={k: list(v) for k, v in (raw.get("groups") or {}).items()},
         scenes=scenes,
+        white_modes=dict(raw.get("white_modes") or {}),
     )
