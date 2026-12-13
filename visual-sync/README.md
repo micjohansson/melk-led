@@ -18,14 +18,25 @@ From the repository root, with Xcode and its command-line tools available:
 ```
 
 The Codex **Run** action uses the same script. The app bundle is generated at
-`dist/Melk Visual Sync.app`; it is locally ad-hoc signed. No Python packages
+`dist/Melk Visual Sync.app`; it is signed using a local certificate. No Python packages
 are needed to build the companion app. The existing LED API still needs its
 Python environment and Bluetooth setup.
 
 Build without opening with `--build-only`, or use `--verify` to build, open,
 and check the process. `--debug` opens the bundled executable in LLDB;
 `--logs` streams process logs. The script stops only a previous instance of
-MelkVisualSync; it does not stop/start the API or the original MelkLED app.
+MelkVisualSync before replacing its executable, including with `--build-only`;
+it does not stop/start the API or the original MelkLED app.
+
+On the first build, the script selects the sole valid **Developer ID Application**
+certificate and remembers its SHA-1 in
+`~/Library/Application Support/MelkLED/visual-sync-signing-identity`. Subsequent
+builds require that same certificate; they never fall back to ad-hoc signing.
+If there are multiple certificates or only an Apple Development certificate,
+set `MELK_SIGNING_IDENTITY` to the desired certificate SHA-1 from
+`security find-identity -v -p codesigning`. A successful build remembers this
+explicit choice. Keep the certificate and bundle identifier consistent.
+These local builds omit a timestamp and are not notarized distribution builds.
 
 ## First use
 
@@ -126,14 +137,17 @@ checks, not an optical latency measurement.
 
 ## Screen Recording after rebuilding
 
-On the tested Mac, rebuilding the locally ad-hoc signed prototype leaves its
+The earlier ad-hoc signed prototype left its
 Screen Recording entry enabled in System Settings, but capture is still denied.
 Toggling the existing entry is insufficient. Quit the companion, select its
 entry under Privacy & Security → Screen & System Audio Recording, and remove
 it with **−**. Reopen the companion and click **Refresh sources** to request
 access again, then grant access and quit/reopen if macOS asks. This workaround
 was confirmed during profile testing; an enabled entry alone does not establish
-that a rebuilt bundle can capture.
+that a rebuilt bundle can capture. The build script now pins a certificate to
+give successive builds a consistent signing identity. Switching from the old
+ad-hoc build may require this cleanup once more. Permission persistence with
+certificate signing still needs confirmation across a changed-code rebuild.
 
 ## Automated checks
 
