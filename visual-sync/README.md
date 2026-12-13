@@ -87,7 +87,7 @@ or automatic capture on launch. Sources/settings can be saved explicitly as prof
   resets the smoothing history; saturation changes keep that history.
   For NDI projector video, try Dominant colour with 150–180% saturation first,
   then adjust the brightness ceiling and smoothing to taste. Keep the projector
-  open and unminimised; the app stops on capture/source errors.
+  available for capture; temporary capture loss pauses updates and retries.
 - **Inset crop** removes the same fraction from each source edge, then splits
   the remaining area into left/right halves. Use it to reduce window chrome
   or video borders; this is not an arbitrary rectangle selector.
@@ -118,9 +118,17 @@ or automatic capture on launch. Sources/settings can be saved explicitly as prof
   request per device. Fixed brightness changes are sent once per change.
   More devices and extra writes count toward the same frame timing budget;
   achieved rate may fall below 5 Hz rather than accumulating queued frames.
-- Source availability is checked about every two seconds. A disappearing or
-  minimised window, capture error, or API error stops the run. Reopen/select
-  the source and restart explicitly. An API request already received by the
+- Source availability is checked about every two seconds. Temporary loss
+  (including a window missing during fullscreen/Spaces switching) or a known
+  transient capture error pauses updates. Lights hold their last output while
+  the app retries the same source once per second until recovery or Stop.
+  Recovery resets colour smoothing and rate measurement, with no queued frames
+  to catch up. The original window ID, owning app and process must match;
+  closing/reopening a window with a new ID requires Stop and a profile restart.
+  Screen Recording denial, user-stopped capture, unrecognised capture errors
+  and API/light failures stop the run. Black frames remain valid video and dim
+  normally; this cannot detect a frozen/black NDI feed inside a valid projector.
+  An API request already received by the
   server may finish after Stop; this client cannot revoke a server-side BLE
   command. Previously changed lights are not rolled back after an error.
 
@@ -144,7 +152,11 @@ check. Browser chrome can slightly affect averages; try a small inset crop.
    out browser chrome to sample a fully black region.
 4. Stop and verify updates stop. Restart with a display source, then a window
    source. Move/resize the window and check which content is followed.
-5. Close/minimise the source window; the run should stop with an explanation.
+5. Minimise the source window or switch fullscreen Spaces; when capture becomes
+   unavailable, status should show paused and the lights should hold their last
+   output. Restore the same window; updates should resume without Start. Stop
+   during a pause and confirm restoring the window does not restart capture.
+   Close/reopen the source and use Stop/Start profile to bind its new window ID.
    Stop the API during light output and verify the error stops further updates.
 
 The fixture has no external assets or network calls. It is an aid for visual
@@ -197,7 +209,7 @@ window capture support local video players and stream-player/OBS projector
 windows when macOS allows their content to be captured. Protected video may
 be blank. There is no direct stream URL/OBS integration, music/audio capture,
 alert priority/override handling, per-pixel strip control,
-automatic reconnect/resume, or calibrated HDR/colour-temperature processing.
+automatic API/BLE reconnection, or calibrated HDR/colour-temperature processing.
 HDR content may look different after sRGB conversion. Long-term reliability,
 CPU use, capture permissions and physical visual sync need user testing.
 

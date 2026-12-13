@@ -190,8 +190,15 @@ mode selects a saturation/intensity-weighted hue bucket per side, falling back
 to average for neutral frames. Boost saturation after smoothing, keeping an
 unboosted smoothing history to avoid cumulative enhancement. Preserve peak
 intensity and exact black. Changing sampling mode resets smoothing history.
-Source/output
-mode and assignments stay fixed per run. Expand nested groups, deduplicate by
+Known transient capture errors and unavailable sources pause the run and retry
+capture once per second until recovery or Stop; no light writes while paused.
+Keep window ID, owning app and process fixed while retrying. Never automatically
+rebind another window by title; closed/reopened windows require profile restart.
+Permission denial, unknown capture errors and light/API errors remain terminal.
+Recovery discards smoothing history and resets rate measurement. Stop cancels
+retry sleep and discards late capture results. API phase is paused with running
+true, so Stop remains available and another Start is rejected.
+Source/output mode and assignments stay fixed per run. Expand nested groups, deduplicate by
 physical address within each side, and reject cross-side overlaps before any
 light command. One side may be empty, but not both. Group members must be aliases.
 

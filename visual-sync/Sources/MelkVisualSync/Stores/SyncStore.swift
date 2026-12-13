@@ -175,9 +175,14 @@ final class SyncStore {
             }
             do {
                 // Confirm usable capture before powering on any lights.
-                let firstImage = try await self.capture.image(from: source)
+                let firstCapture = try await CaptureRetry.frame(capture: {
+                    let fresh = try await self.capture.refreshedSource(source)
+                    return try await self.capture.image(from: fresh)
+                }, isRetryable: CaptureService.isRetryable, paused: self.capturePaused)
                 try Task.checkCancellation()
-                self.palette = try PaletteSampler.sample(firstImage, inset: self.cropInset, mode: self.samplingMode).saturated(by: self.saturation)
+                self.phase = "starting"
+                self.status = output ? "Connecting lights…" : "Starting preview…"
+                self.palette = try PaletteSampler.sample(firstCapture.value, inset: self.cropInset, mode: self.samplingMode).saturated(by: self.saturation)
                 var mapping: LightMapping?
                 var fixedBrightness: Int?
                 if output {
@@ -198,24 +203,35 @@ final class SyncStore {
                 var previousMode = self.samplingMode
                 let began = ProcessInfo.processInfo.systemUptime
                 var firstCompletion: TimeInterval?
+                var firstCompletionCount = 0
                 var nextSourceCheck = began + 2
                 while !Task.isCancelled {
                     let frameStart = ProcessInfo.processInfo.systemUptime
-                    if frameStart >= nextSourceCheck {
-                        guard let refreshed = try await self.capture.refreshedSource(source.id) else {
-                            throw SyncError.message("The selected source disappeared or was minimised. Refresh sources and choose it again.")
+                    var refresh = frameStart >= nextSourceCheck
+                    let captured = try await CaptureRetry.frame(capture: {
+                        if refresh {
+                            activeSource = try await self.capture.refreshedSource(source)
+                            nextSourceCheck = ProcessInfo.processInfo.systemUptime + 2
                         }
-                        activeSource = refreshed
-                        nextSourceCheck = ProcessInfo.processInfo.systemUptime + 2
+                        return try await self.capture.image(from: activeSource)
+                    }, isRetryable: CaptureService.isRetryable, paused: { error in
+                        refresh = true
+                        self.capturePaused(error)
+                    })
+                    if captured.recovered {
+                        previousSample = nil
+                        firstCompletion = nil
+                        self.achievedHz = 0
+                        self.phase = output ? "running" : "previewing"
+                        self.status = output ? "Capture resumed. Syncing selected source at up to 5 updates/sec." : "Capture resumed. Preview only — no light commands are being sent."
                     }
-                    let image = try await self.capture.image(from: activeSource)
                     try Task.checkCancellation()
                     // Snapshot live controls once per frame, before any API await.
                     let inset = self.cropInset, retention = self.smoothing
                     let follow = self.followBrightness, level = Int(self.brightness)
                     let mode = self.samplingMode, saturation = self.saturation
                     if mode != previousMode { previousSample = nil; previousMode = mode }
-                    let sample = try PaletteSampler.sample(image, inset: inset, mode: mode)
+                    let sample = try PaletteSampler.sample(captured.value, inset: inset, mode: mode)
                     let filtered = sample.smoothed(from: previousSample, retention: retention, blackIsImmediate: follow)
                     previousSample = filtered
                     let smoothed = filtered.saturated(by: saturation)
@@ -231,9 +247,10 @@ final class SyncStore {
                     self.completedFrames += 1
                     let completed = ProcessInfo.processInfo.systemUptime
                     if let firstCompletion {
-                        self.achievedHz = Double(self.completedFrames - 1) / max(0.001, completed - firstCompletion)
+                        self.achievedHz = Double(self.completedFrames - firstCompletionCount) / max(0.001, completed - firstCompletion)
                     } else {
                         firstCompletion = completed
+                        firstCompletionCount = self.completedFrames
                     }
                     let remaining = 0.2 - (ProcessInfo.processInfo.systemUptime - frameStart)
                     if remaining > 0 { try await Task.sleep(for: .seconds(remaining)) }
@@ -251,6 +268,12 @@ final class SyncStore {
                 }
             }
         }
+    }
+
+    private func capturePaused(_ error: Error) {
+        phase = "paused"
+        achievedHz = 0
+        status = "Capture paused. Retrying the same source every second; lights hold their last colour. Stop cancels retries. \(error.localizedDescription)"
     }
 
     func stop() {
