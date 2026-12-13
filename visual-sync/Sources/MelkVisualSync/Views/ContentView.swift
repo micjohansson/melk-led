@@ -3,6 +3,7 @@ import SyncCore
 
 struct ContentView: View {
     @Bindable var store: SyncStore
+    @Bindable var automation: SyncAutomation
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -15,6 +16,7 @@ struct ContentView: View {
                 if store.busy { ProgressView().controlSize(.small) }
             }
             Form {
+                Section("Profiles and automation") { ProfileControls(automation: automation) }
                 Section("Capture source") {
                     HStack {
                         Picker("Display or window", selection: $store.selectedSource) {
@@ -75,9 +77,9 @@ struct ContentView: View {
                 Button(store.sendToLights ? "Start sync" : "Start preview") { store.start() }
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(!store.canStart)
-                Button("Stop") { store.stop() }
+                Button("Stop") { automation.stop() }
                     .keyboardShortcut(".", modifiers: .command)
-                    .disabled(!store.running || store.stopping)
+                    .disabled((!store.running && !automation.working) || store.stopping)
                 Spacer()
                 Text("\(store.completedFrames) updates · \(store.achievedHz, specifier: "%.1f")/sec")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -89,7 +91,7 @@ struct ContentView: View {
         }
         .padding(22)
         .frame(minWidth: 780, minHeight: 680)
-        .onDisappear { store.stop() }
+        .onDisappear { automation.disableControl(); automation.stop() }
     }
 
     private func targetMenu(_ title: String, selection: Binding<Set<LightTarget>>) -> some View {

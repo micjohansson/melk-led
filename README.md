@@ -26,6 +26,8 @@ API at up to 5 Hz. It starts in preview-only mode and shares the API's
 existing Bluetooth connections. Build/open it with
 `./script/build_and_run.sh`, or the Codex Run action. See its README for
 capture permissions, the manual test page, and current limitations.
+Saved profiles and sync start/stop/status/settings endpoints are documented
+in [Profiles and API control](visual-sync/PROFILES_API.md).
 
 ## Install
 

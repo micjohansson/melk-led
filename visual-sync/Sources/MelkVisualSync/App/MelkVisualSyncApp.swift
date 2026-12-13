@@ -4,16 +4,23 @@ import SwiftUI
 @main
 struct MelkVisualSyncApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var store = SyncStore()
+    @State private var store: SyncStore
+    @State private var automation: SyncAutomation
+
+    init() {
+        let state = SyncStore()
+        _store = State(initialValue: state)
+        _automation = State(initialValue: SyncAutomation(store: state))
+    }
 
     var body: some Scene {
         WindowGroup("Melk Visual Sync", id: "main") {
-            ContentView(store: store)
+            ContentView(store: store, automation: automation)
         }
         .defaultSize(width: 850, height: 740)
         .commands {
             CommandMenu("Sync") {
-                Button("Stop sync") { store.stop() }
+                Button("Stop sync") { automation.stop() }
                     .keyboardShortcut(".", modifiers: .command)
                     .disabled(!store.running)
             }

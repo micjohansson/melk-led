@@ -5,6 +5,10 @@ left/right colours to assigned devices/groups through the existing local LED API
 this app never connects directly to the controllers. Keep the original MelkLED
 app and phone controller apps closed while using light output.
 
+Saved profiles and opt-in control through the existing API are described in
+[`PROFILES_API.md`](PROFILES_API.md). Restart the updated API after upgrading
+to this version so the new `/sync/*` endpoints are available.
+
 ## Build and open
 
 From the repository root, with Xcode and its command-line tools available:
@@ -54,7 +58,7 @@ preview or sync; each new frame uses the current values. Switching from dimming
 to fixed brightness restores the slider's fixed level on every assigned device.
 Stop to change the source, assignments, or preview/output mode. Selections and
 group membership are resolved again when starting. There is no automatic start
-or saved capture-source choice.
+or automatic capture on launch. Sources/settings can be saved explicitly as profiles.
 
 ## Controls and behaviour
 
@@ -77,8 +81,9 @@ or saved capture-source choice.
   Startup uses 0% until the first frame when this mode is enabled.
 - Frames are captured at small resolution with ScreenCaptureKit, converted
   to sRGB, and spatially averaged. Pixels are processed in memory; screenshots
-  and video are not saved or sent to the API. Only RGB numbers are sent to
-  `127.0.0.1:8765`.
+  and video are not saved or sent to the API. Colour/brightness commands go to
+  `127.0.0.1:8765`. Profiles and opted-in automation also exchange source
+  names, settings and status, never image data.
 - Capture and the colour requests run sequentially with a 200 ms minimum
   frame interval. If work is slow, updates slow down; no frame queue or
   catch-up burst is created. Left/right writes are not atomic or guaranteed
@@ -134,6 +139,15 @@ They do not request screen access or change real lights.
 Group tests cover nested expansion, physical-address deduplication, cross-side
 overlap rejection, cycles, unknown/empty groups, and one unused side.
 
+Profile tests cover source matching, wire formats and the automation client.
+To run the native client against an isolated Python API as well:
+
+```bash
+.venv/bin/python scripts/test-sync-integration.py
+```
+
+This uses temporary profiles and never captures the screen or sends light commands.
+
 ## Prototype limits
 
 One visual source feeds two regions, each assigned to one or more controllers.
@@ -141,7 +155,7 @@ Entire-screen and onscreen
 window capture support local video players and stream-player/OBS projector
 windows when macOS allows their content to be captured. Protected video may
 be blank. There is no direct stream URL/OBS integration, music/audio capture,
-alert priority/override handling, per-pixel strip control, saved profiles,
+alert priority/override handling, per-pixel strip control,
 automatic reconnect/resume, or calibrated HDR/colour-temperature processing.
 HDR content may look different after sRGB conversion. Long-term reliability,
 CPU use, capture permissions and physical visual sync need user testing.

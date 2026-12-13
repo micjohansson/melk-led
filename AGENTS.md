@@ -155,7 +155,12 @@ SwiftPM macOS 14+ app, separate from the original CoreBluetooth app. Uses
 ScreenCaptureKit screenshots and the localhost Python API; never instantiate
 a BLE controller here. Preview-only by default; source refresh is explicit
 because it may request Screen Recording access. Keep captured pixels in
-memory and send only RGB values to localhost.
+memory; send colour/brightness commands and automation metadata only to localhost.
+Profiles/automation additionally exchange local source metadata, settings and
+status (never image data) through the Python `/sync` router. Profile JSON is
+owned by the API; use atomic writes and preserve unreadable files. The app's
+control bridge is opt-in per session, polls commands, and must cancel stale or
+superseded profile-loading tasks. No second HTTP listening port or BLE owner.
 
 - `Sources/SyncCore/`: sRGB sampling, smoothing, mapping validation, HTTP API.
 - `Sources/MelkVisualSync/`: capture, observable run state, native views/app.

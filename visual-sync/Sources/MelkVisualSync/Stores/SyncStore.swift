@@ -6,12 +6,12 @@ import SyncCore
 @Observable
 final class SyncStore {
     var sources: [CaptureSource] = []
-    var selectedSource = ""
+    var selectedSource = "" { didSet { if !loadingProfile && !running { activeProfileId = nil } } }
     var aliases: [String] = []
-    var leftTargets: Set<LightTarget> = []
-    var rightTargets: Set<LightTarget> = []
+    var leftTargets: Set<LightTarget> = [] { didSet { if !loadingProfile && !running { activeProfileId = nil } } }
+    var rightTargets: Set<LightTarget> = [] { didSet { if !loadingProfile && !running { activeProfileId = nil } } }
     var groups: [String: [String]] = [:]
-    var sendToLights = false
+    var sendToLights = false { didSet { if !loadingProfile && !running { activeProfileId = nil } } }
     var brightness = 20.0
     var followBrightness = false
     var smoothing = 0.65
@@ -25,13 +25,73 @@ final class SyncStore {
     private(set) var errorMessage: String?
     private(set) var completedFrames = 0
     private(set) var achievedHz = 0.0
+    private(set) var loadingProfile = false
+    private(set) var activeProfileId: String?
+    private(set) var phase = "idle"
 
     @ObservationIgnored private let capture = CaptureService()
     @ObservationIgnored private let api = LightAPI()
     private var configuredDevices: [String: String] = [:]
     @ObservationIgnored private var runTask: Task<Void, Never>?
 
-    var busy: Bool { running || stopping }
+    var busy: Bool { running || stopping || loadingProfile || loadingSources || loadingDevices }
+
+    var settings: SyncSettings {
+        SyncSettings(brightness: brightness, followBrightness: followBrightness, smoothing: smoothing, cropInset: cropInset)
+    }
+
+    var companionStatus: CompanionStatus {
+        CompanionStatus(running: running, stopping: stopping, loading: loadingProfile,
+            profileId: activeProfileId, sourceId: selectedSource.isEmpty ? nil : selectedSource,
+            message: status, error: errorMessage, sendToLights: sendToLights, phase: loadingProfile ? "loading_profile" : phase,
+            settings: settings, updates: completedFrames, updatesPerSecond: achievedHz)
+    }
+
+    func applySettings(_ patch: SettingsPatch) {
+        if let value = patch.brightness { brightness = value }
+        if let value = patch.followBrightness { followBrightness = value }
+        if let value = patch.smoothing { smoothing = value }
+        if let value = patch.cropInset { cropInset = value }
+    }
+
+    func profile(name: String, id: String = UUID().uuidString.lowercased()) throws -> SyncProfile {
+        guard let source = sources.first(where: { $0.id == selectedSource }) else {
+            throw SyncError.message("Choose and refresh a capture source before saving a profile.")
+        }
+        return SyncProfile(id: id, name: name, source: source.reference, settings: settings,
+            leftTargets: Array(leftTargets), rightTargets: Array(rightTargets), sendToLights: sendToLights)
+    }
+
+    func applyProfile(_ profile: SyncProfile) async throws {
+        guard !busy else { throw SyncError.message("Stop the current run before loading a profile.") }
+        loadingProfile = true
+        defer { loadingProfile = false }
+        let refreshed = try await capture.sources()
+        try Task.checkCancellation()
+        let sourceId = try profile.source.resolve(in: refreshed.map(\.reference))
+        let config = try await api.devices()
+        try Task.checkCancellation()
+        if profile.sendToLights {
+            _ = try LightMapping(left: profile.leftTargets, right: profile.rightTargets,
+                                 devices: config.devices, groups: config.groups)
+        }
+        sources = refreshed
+        selectedSource = sourceId
+        configuredDevices = config.devices
+        aliases = config.devices.keys.sorted()
+        groups = config.groups
+        leftTargets = Set(profile.leftTargets)
+        rightTargets = Set(profile.rightTargets)
+        sendToLights = profile.sendToLights
+        brightness = profile.settings.brightness
+        followBrightness = profile.settings.followBrightness
+        smoothing = profile.settings.smoothing
+        cropInset = profile.settings.cropInset
+        activeProfileId = profile.id
+        errorMessage = nil
+        phase = "idle"
+        status = "Loaded profile: \(profile.name)."
+    }
     var canStart: Bool {
         !busy && !loadingSources && !loadingDevices && !selectedSource.isEmpty
             && (!sendToLights || mappingIssue == nil)
@@ -60,6 +120,7 @@ final class SyncStore {
                 selectedSource = sources.first?.id ?? ""
             }
             status = sources.isEmpty ? "No sources found. Open a window, then refresh." : "Select a display or window, then start a preview."
+            phase = "idle"
         } catch {
             errorMessage = "Could not list sources: \(error.localizedDescription) Allow Screen Recording in System Settings, then reopen this app if needed."
         }
@@ -82,6 +143,7 @@ final class SyncStore {
                 rightTargets = [.device(next)]
             }
             errorMessage = nil
+            phase = "idle"
             status = "LED API connected. Check the left and right assignments."
         } catch {
             errorMessage = "Could not reach the LED API. Start LED API, then reconnect. \(error.localizedDescription)"
@@ -92,6 +154,7 @@ final class SyncStore {
         guard canStart, let source = sources.first(where: { $0.id == selectedSource }) else { return }
         let output = sendToLights
         running = true
+        phase = "starting"
         errorMessage = nil
         palette = nil
         completedFrames = 0
@@ -121,6 +184,7 @@ final class SyncStore {
                 }
                 try Task.checkCancellation()
                 self.status = output ? "Syncing selected source at up to 5 updates/sec." : "Preview only — no light commands are being sent."
+                self.phase = output ? "running" : "previewing"
                 var activeSource = source
                 // Connection setup may take seconds; don't smooth against a stale preflight sample.
                 self.palette = nil
@@ -163,11 +227,14 @@ final class SyncStore {
                     if remaining > 0 { try await Task.sleep(for: .seconds(remaining)) }
                 }
                 self.status = "Stopped. Lights keep their last colour and brightness."
+                self.phase = "idle"
             } catch {
                 if Task.isCancelled {
                     self.status = "Stopped. Lights keep their last colour and brightness."
+                    self.phase = "idle"
                 } else {
                     self.status = "Sync stopped after an error. No further updates will be sent."
+                    self.phase = "error"
                     self.errorMessage = error.localizedDescription
                 }
             }
@@ -177,6 +244,7 @@ final class SyncStore {
     func stop() {
         guard running else { return }
         stopping = true
+        phase = "stopping"
         status = "Stopping…"
         runTask?.cancel()
     }
