@@ -162,6 +162,11 @@ check. Browser chrome can slightly affect averages; try a small inset crop.
 The fixture has no external assets or network calls. It is an aid for visual
 checks, not an optical latency measurement.
 
+Fullscreen recovery was checked on the development Mac with the NDI projector
+on 2026-12-13: entering the companion's fullscreen Space paused capture at
+0 updates/sec; exiting resumed updates automatically at about 4.9/sec. Stop
+during a second pause kept capture stopped after returning to the desktop.
+
 ## Screen Recording after rebuilding
 
 The build script pins a certificate to give successive builds a consistent
