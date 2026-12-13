@@ -151,11 +151,27 @@ App conventions:
 
 ## Visual-sync companion: `visual-sync/`
 
+Screen Recording rebuild caveat (user-verified): the earlier ad-hoc signed companion
+can retain an enabled macOS permission entry while capture is denied after a
+rebuild. The user must remove the existing entry with minus in System Settings,
+then reopen the app and request access again via Refresh sources. Do not advise
+only enabling/toggling the existing entry, or change permissions automatically.
+The build script now pins a local signing certificate (override with
+MELK_SIGNING_IDENTITY); never silently fall back to ad-hoc signing. The user
+confirmed preview still worked without a permission reset after a changed-code
+certificate-signed rebuild on 2026-12-13. Preserve the certificate and bundle ID;
+the cleanup above applies to stale grants from the former ad-hoc builds.
+
 SwiftPM macOS 14+ app, separate from the original CoreBluetooth app. Uses
 ScreenCaptureKit screenshots and the localhost Python API; never instantiate
 a BLE controller here. Preview-only by default; source refresh is explicit
 because it may request Screen Recording access. Keep captured pixels in
-memory and send only RGB values to localhost.
+memory; send colour/brightness commands and automation metadata only to localhost.
+Profiles/automation additionally exchange local source metadata, settings and
+status (never image data) through the Python `/sync` router. Profile JSON is
+owned by the API; use atomic writes and preserve unreadable files. The app's
+control bridge is opt-in per session, polls commands, and must cancel stale or
+superseded profile-loading tasks. No second HTTP listening port or BLE owner.
 
 - `Sources/SyncCore/`: sRGB sampling, smoothing, mapping validation, HTTP API.
 - `Sources/MelkVisualSync/`: capture, observable run state, native views/app.
@@ -168,8 +184,21 @@ the server may still complete a received BLE command. Stopping leaves last
 light state. Do not claim optical latency or exact controller synchronisation.
 Optional brightness following uses max-channel intensity, normalised RGB and
 per-side brightness ceilings; exact black bypasses smoothing and requests 0%.
-Brightness, dimming, crop and smoothing are read live per frame. Source/output
-mode and assignments stay fixed per run. Expand nested groups, deduplicate by
+Brightness, dimming, crop, smoothing, sampling mode and saturation are read live
+per frame. Average/100% saturation remain backward-compatible defaults. Dominant
+mode selects a saturation/intensity-weighted hue bucket per side, falling back
+to average for neutral frames. Boost saturation after smoothing, keeping an
+unboosted smoothing history to avoid cumulative enhancement. Preserve peak
+intensity and exact black. Changing sampling mode resets smoothing history.
+Known transient capture errors and unavailable sources pause the run and retry
+capture once per second until recovery or Stop; no light writes while paused.
+Keep window ID, owning app and process fixed while retrying. Never automatically
+rebind another window by title; closed/reopened windows require profile restart.
+Permission denial, unknown capture errors and light/API errors remain terminal.
+Recovery discards smoothing history and resets rate measurement. Stop cancels
+retry sleep and discards late capture results. API phase is paused with running
+true, so Stop remains available and another Start is rejected.
+Source/output mode and assignments stay fixed per run. Expand nested groups, deduplicate by
 physical address within each side, and reject cross-side overlaps before any
 light command. One side may be empty, but not both. Group members must be aliases.
 

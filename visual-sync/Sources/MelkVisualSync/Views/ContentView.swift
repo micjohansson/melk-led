@@ -3,6 +3,7 @@ import SyncCore
 
 struct ContentView: View {
     @Bindable var store: SyncStore
+    @Bindable var automation: SyncAutomation
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -15,6 +16,7 @@ struct ContentView: View {
                 if store.busy { ProgressView().controlSize(.small) }
             }
             Form {
+                Section("Profiles and automation") { ProfileControls(automation: automation) }
                 Section("Capture source") {
                     HStack {
                         Picker("Display or window", selection: $store.selectedSource) {
@@ -26,6 +28,20 @@ struct ContentView: View {
                     }
                     .disabled(store.busy)
                     Text("Grant Screen Recording access when asked. This app's windows are excluded from display sampling. Captured pixels stay in memory.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Picker("Colour sampling", selection: $store.samplingMode) {
+                        Text("Average").tag(SamplingMode.average)
+                        Text("Dominant colour").tag(SamplingMode.dominant)
+                    }
+                    Text("Dominant colour favours larger, vivid colour regions over greys and shadows. It can look brighter and change more abruptly than Average.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text("Saturation")
+                        Slider(value: $store.saturation, in: 0...3, step: 0.1)
+                        Text("\(Int((store.saturation * 100).rounded()))%")
+                            .monospacedDigit().frame(width: 110)
+                    }
+                    Text("100% preserves sampled saturation; higher values intensify existing colours. Greys and black stay neutral. Applies live.")
                         .font(.caption).foregroundStyle(.secondary)
                     HStack {
                         Text("Inset crop")
@@ -65,7 +81,7 @@ struct ContentView: View {
                 }
             }
             .formStyle(.grouped)
-            Text("Brightness, dimming, smoothing and crop apply live. Stop before changing source or light assignments.")
+            Text("Sampling, saturation, brightness, dimming, smoothing and crop apply live. Stop before changing source or light assignments.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 swatch("Left half", color: store.palette?.left)
@@ -75,9 +91,9 @@ struct ContentView: View {
                 Button(store.sendToLights ? "Start sync" : "Start preview") { store.start() }
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(!store.canStart)
-                Button("Stop") { store.stop() }
+                Button("Stop") { automation.stop() }
                     .keyboardShortcut(".", modifiers: .command)
-                    .disabled(!store.running || store.stopping)
+                    .disabled(!automation.canStop)
                 Spacer()
                 Text("\(store.completedFrames) updates · \(store.achievedHz, specifier: "%.1f")/sec")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -89,7 +105,7 @@ struct ContentView: View {
         }
         .padding(22)
         .frame(minWidth: 780, minHeight: 680)
-        .onDisappear { store.stop() }
+        .onDisappear { automation.disableControl(); automation.stop() }
     }
 
     private func targetMenu(_ title: String, selection: Binding<Set<LightTarget>>) -> some View {

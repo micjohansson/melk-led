@@ -20,6 +20,8 @@ from . import load_config, protocol, setup_logging
 from .manager import MelkManager
 from .nlu import parse_command
 from .scenes import all_scenes
+from .sync_api import router as sync_router
+from .sync_control import ProfileStore, SyncBroker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +38,8 @@ async def lifespan(app: FastAPI):
     global _manager
     setup_logging()
     _manager = MelkManager(load_config())
+    app.state.sync_profiles = ProfileStore()
+    app.state.sync_broker = SyncBroker()
     _LOGGER.info("melk_led API ready")
     try:
         yield
@@ -50,6 +54,7 @@ app = FastAPI(
                  "the software catalogue; they do not query hardware capabilities or state. "
                  "Quit MelkLED and other light-control apps before sending commands."),
 )
+app.include_router(sync_router)
 
 
 # -- request models --------------------------------------------------------
