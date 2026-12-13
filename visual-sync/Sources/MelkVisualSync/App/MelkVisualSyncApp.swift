@@ -22,7 +22,7 @@ struct MelkVisualSyncApp: App {
             CommandMenu("Sync") {
                 Button("Stop sync") { automation.stop() }
                     .keyboardShortcut(".", modifiers: .command)
-                    .disabled(!store.running)
+                    .disabled(!automation.canStop)
             }
             CommandGroup(replacing: .newItem) {}
         }

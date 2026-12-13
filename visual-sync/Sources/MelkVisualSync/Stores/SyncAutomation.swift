@@ -23,6 +23,8 @@ final class SyncAutomation {
 
     init(store: SyncStore) { self.store = store }
 
+    var canStop: Bool { !store.stopping && (store.running || working) }
+
     func refreshProfiles() async {
         do {
             profiles = try await client.profiles().sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }

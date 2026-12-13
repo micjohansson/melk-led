@@ -79,7 +79,7 @@ struct ContentView: View {
                     .disabled(!store.canStart)
                 Button("Stop") { automation.stop() }
                     .keyboardShortcut(".", modifiers: .command)
-                    .disabled((!store.running && !automation.working) || store.stopping)
+                    .disabled(!automation.canStop)
                 Spacer()
                 Text("\(store.completedFrames) updates · \(store.achievedHz, specifier: "%.1f")/sec")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
