@@ -157,8 +157,10 @@ rebuild. The user must remove the existing entry with minus in System Settings,
 then reopen the app and request access again via Refresh sources. Do not advise
 only enabling/toggling the existing entry, or change permissions automatically.
 The build script now pins a local signing certificate (override with
-MELK_SIGNING_IDENTITY); never silently fall back to ad-hoc signing. Cross-rebuild
-Screen Recording persistence with certificate signing is pending verification.
+MELK_SIGNING_IDENTITY); never silently fall back to ad-hoc signing. The user
+confirmed preview still worked without a permission reset after a changed-code
+certificate-signed rebuild on 2026-12-13. Preserve the certificate and bundle ID;
+the cleanup above applies to stale grants from the former ad-hoc builds.
 
 SwiftPM macOS 14+ app, separate from the original CoreBluetooth app. Uses
 ScreenCaptureKit screenshots and the localhost Python API; never instantiate

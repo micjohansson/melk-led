@@ -137,17 +137,18 @@ checks, not an optical latency measurement.
 
 ## Screen Recording after rebuilding
 
-The earlier ad-hoc signed prototype left its
-Screen Recording entry enabled in System Settings, but capture is still denied.
-Toggling the existing entry is insufficient. Quit the companion, select its
-entry under Privacy & Security → Screen & System Audio Recording, and remove
-it with **−**. Reopen the companion and click **Refresh sources** to request
-access again, then grant access and quit/reopen if macOS asks. This workaround
-was confirmed during profile testing; an enabled entry alone does not establish
-that a rebuilt bundle can capture. The build script now pins a certificate to
-give successive builds a consistent signing identity. Switching from the old
-ad-hoc build may require this cleanup once more. Permission persistence with
-certificate signing still needs confirmation across a changed-code rebuild.
+The build script pins a certificate to give successive builds a consistent
+signing identity. On the tested Mac, preview continued working after a
+changed-code rebuild without resetting Screen Recording permissions (confirmed
+2026-12-13). Keep using the same certificate and bundle identifier.
+
+The earlier ad-hoc signed prototype left its permission entry enabled while
+capture was denied after rebuilds. When transitioning from that version, a
+one-time cleanup may be needed: quit the companion, select its entry under
+Privacy & Security → Screen & System Audio Recording, and remove it with **−**.
+Reopen the companion and click **Refresh sources** to request access again,
+then grant access and quit/reopen if macOS asks. Merely toggling the stale
+entry was insufficient on the tested Mac.
 
 ## Automated checks
 
