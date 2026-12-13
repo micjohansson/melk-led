@@ -151,6 +151,12 @@ App conventions:
 
 ## Visual-sync companion: `visual-sync/`
 
+Screen Recording rebuild caveat (user-verified): the ad-hoc signed companion
+can retain an enabled macOS permission entry while capture is denied after a
+rebuild. The user must remove the existing entry with minus in System Settings,
+then reopen the app and request access again via Refresh sources. Do not advise
+only enabling/toggling the existing entry, or change permissions automatically.
+
 SwiftPM macOS 14+ app, separate from the original CoreBluetooth app. Uses
 ScreenCaptureKit screenshots and the localhost Python API; never instantiate
 a BLE controller here. Preview-only by default; source refresh is explicit

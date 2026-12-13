@@ -124,6 +124,17 @@ check. Browser chrome can slightly affect averages; try a small inset crop.
 The fixture has no external assets or network calls. It is an aid for visual
 checks, not an optical latency measurement.
 
+## Screen Recording after rebuilding
+
+On the tested Mac, rebuilding the locally ad-hoc signed prototype leaves its
+Screen Recording entry enabled in System Settings, but capture is still denied.
+Toggling the existing entry is insufficient. Quit the companion, select its
+entry under Privacy & Security → Screen & System Audio Recording, and remove
+it with **−**. Reopen the companion and click **Refresh sources** to request
+access again, then grant access and quit/reopen if macOS asks. This workaround
+was confirmed during profile testing; an enabled entry alone does not establish
+that a rebuilt bundle can capture.
+
 ## Automated checks
 
 ```bash
