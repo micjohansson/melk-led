@@ -99,7 +99,18 @@ curl -X POST http://127.0.0.1:8765/sync/stop
 ```
 
 Settings ranges: integer brightness 0–100, smoothing 0–0.95, crop_inset 0–0.3, and
-follow_brightness boolean. Patches affect the current app settings, not the
+follow_brightness boolean. `sampling_mode` is `average` (default) or `dominant`;
+`saturation` is a multiplier from 0 to 3 (default 1, unchanged colour). Both
+apply live. For example:
+
+```bash
+curl -X PATCH http://127.0.0.1:8765/sync/settings \
+  -H 'Content-Type: application/json' \
+  -d '{"sampling_mode":"dominant","saturation":1.8}'
+```
+
+Older profiles without these fields retain Average mode and 100% saturation.
+Patches affect the current app settings, not the
 saved profile. Source and assignment changes require stopping and loading
 another profile. There is no automatic profile switching or alert arbitration.
 

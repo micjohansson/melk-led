@@ -55,6 +55,31 @@ def test_duplicate_names_do_not_overwrite(client, profile):
     assert len(client.get("/sync/profiles").json()) == 1
 
 
+def test_colour_settings_persist_and_relay_live(client, profile):
+    profile['settings'].update(sampling_mode='dominant', saturation=1.8)
+    saved = client.post('/sync/profiles', json=profile).json()
+    assert client.get(f"/sync/profiles/{saved['id']}").json()['settings']['sampling_mode'] == 'dominant'
+    assert client.app.state.sync_profiles.read()[0].settings.saturation == 1.8
+    token = register(client)
+    patch = {'sampling_mode': 'average', 'saturation': 2.2}
+    assert client.patch('/sync/settings', json=patch).status_code == 202
+    poll = client.post('/sync/bridge/poll', json={'session': token}).json()
+    assert poll['command']['settings'] == patch
+
+
+def test_old_profile_settings_gain_compatible_defaults(client, profile):
+    saved = client.post('/sync/profiles', json=profile).json()
+    assert saved['settings']['sampling_mode'] == 'average'
+    assert saved['settings']['saturation'] == 1
+
+
+@pytest.mark.parametrize('patch', [{'sampling_mode': 'unknown'}, {'saturation': -0.1}, {'saturation': 3.1}])
+def test_invalid_colour_settings_rejected(client, profile, patch):
+    assert client.patch('/sync/settings', json=patch).status_code == 422
+    profile['settings'].update(patch)
+    assert client.post('/sync/profiles', json=profile).status_code == 422
+
+
 @pytest.mark.parametrize("change", [
     {"settings": {"brightness": 101}}, {"settings": {"smoothing": -1}},
     {"settings": {"brightness": 20.5}},

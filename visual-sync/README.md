@@ -73,6 +73,21 @@ or automatic capture on launch. Sources/settings can be saved explicitly as prof
 
 ## Controls and behaviour
 
+- **Colour sampling** defaults to Average. **Dominant colour** groups coloured
+  pixels into 12 hue buckets and selects the bucket with the strongest combined
+  area, saturation and intensity on each side. Near-neutral/dark pixels do not
+  vote; a frame with no qualifying colours uses the normal average. This can
+  favour coloured highlights and look brighter than the video average. It is
+  not a calibrated reconstruction of the video or a per-pixel lighting effect.
+- **Saturation** defaults to 100%; 0% removes colour and up to 300% intensifies
+  existing colour. It preserves the peak RGB channel, so saturation alone does
+  not raise the brightness-following level. Neutral grey/white and black stay
+  neutral. Enhancement follows smoothing and does not accumulate across frames.
+  Both controls apply live and are saved in profiles. Changing sampling mode
+  resets the smoothing history; saturation changes keep that history.
+  For NDI projector video, try Dominant colour with 150–180% saturation first,
+  then adjust the brightness ceiling and smoothing to taste. Keep the projector
+  open and unminimised; the app stops on capture/source errors.
 - **Inset crop** removes the same fraction from each source edge, then splits
   the remaining area into left/right halves. Use it to reduce window chrome
   or video borders; this is not an arbitrary rectangle selector.

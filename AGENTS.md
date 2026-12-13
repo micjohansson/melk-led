@@ -184,7 +184,13 @@ the server may still complete a received BLE command. Stopping leaves last
 light state. Do not claim optical latency or exact controller synchronisation.
 Optional brightness following uses max-channel intensity, normalised RGB and
 per-side brightness ceilings; exact black bypasses smoothing and requests 0%.
-Brightness, dimming, crop and smoothing are read live per frame. Source/output
+Brightness, dimming, crop, smoothing, sampling mode and saturation are read live
+per frame. Average/100% saturation remain backward-compatible defaults. Dominant
+mode selects a saturation/intensity-weighted hue bucket per side, falling back
+to average for neutral frames. Boost saturation after smoothing, keeping an
+unboosted smoothing history to avoid cumulative enhancement. Preserve peak
+intensity and exact black. Changing sampling mode resets smoothing history.
+Source/output
 mode and assignments stay fixed per run. Expand nested groups, deduplicate by
 physical address within each side, and reject cross-side overlaps before any
 light command. One side may be empty, but not both. Group members must be aliases.

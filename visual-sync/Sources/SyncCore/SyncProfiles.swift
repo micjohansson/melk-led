@@ -56,13 +56,28 @@ public struct SyncSettings: Codable, Equatable, Sendable {
     public var followBrightness: Bool = false
     public var smoothing: Double = 0.65
     public var cropInset: Double = 0
-    public init(brightness: Double = 20, followBrightness: Bool = false, smoothing: Double = 0.65, cropInset: Double = 0) {
+    public var samplingMode: SamplingMode = .average
+    public var saturation: Double = 1
+    private enum CodingKeys: String, CodingKey { case brightness, followBrightness, smoothing, cropInset, samplingMode, saturation }
+    public init(from decoder: Decoder) throws {
+        let body = try decoder.container(keyedBy: CodingKeys.self)
+        brightness = try body.decode(Double.self, forKey: .brightness)
+        followBrightness = try body.decode(Bool.self, forKey: .followBrightness)
+        smoothing = try body.decode(Double.self, forKey: .smoothing)
+        cropInset = try body.decode(Double.self, forKey: .cropInset)
+        samplingMode = try body.decodeIfPresent(SamplingMode.self, forKey: .samplingMode) ?? .average
+        saturation = try body.decodeIfPresent(Double.self, forKey: .saturation) ?? 1
+    }
+    public init(brightness: Double = 20, followBrightness: Bool = false, smoothing: Double = 0.65, cropInset: Double = 0, samplingMode: SamplingMode = .average, saturation: Double = 1) {
         self.brightness = brightness; self.followBrightness = followBrightness
         self.smoothing = smoothing; self.cropInset = cropInset
+        self.samplingMode = samplingMode; self.saturation = saturation
     }
 }
 
 public struct SettingsPatch: Codable, Sendable {
+    public var samplingMode: SamplingMode?
+    public var saturation: Double?
     public var brightness: Double?
     public var followBrightness: Bool?
     public var smoothing: Double?

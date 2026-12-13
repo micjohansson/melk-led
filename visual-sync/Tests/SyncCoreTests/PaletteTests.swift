@@ -3,6 +3,56 @@ import CoreGraphics
 @testable import SyncCore
 
 final class PaletteTests: XCTestCase {
+    func testSaturationPreservesPeakBlackAndGreys() {
+        XCTAssertEqual(SampleColor(120,90,60).saturated(by: 2), SampleColor(120,60,0))
+        XCTAssertEqual(SampleColor(120,90,60).saturated(by: 1), SampleColor(120,90,60))
+        XCTAssertEqual(SampleColor(120,90,60).saturated(by: 0), SampleColor(120,120,120))
+        XCTAssertEqual(SampleColor(80,80,80).saturated(by: 3), SampleColor(80,80,80))
+        let black = SampleColor(0,0,0).saturated(by: 3)
+        XCTAssertTrue(black.isBlack)
+        XCTAssertEqual(LightOutput(sample: black, ceiling: 100).brightness, 0)
+        XCTAssertEqual(LightOutput(sample: SampleColor(120,90,60).saturated(by: 3), ceiling: 70).brightness,
+                       LightOutput(sample: SampleColor(120,90,60), ceiling: 70).brightness)
+    }
+
+    func testDominantSelectsColourInsteadOfMixingOpposingRegions() throws {
+        let frame = try image {
+            $0.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [1,0,0,1])!)
+            $0.fill(CGRect(x: 0, y: 0, width: 96, height: 54))
+            $0.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [0,0,1,1])!)
+            $0.fill(CGRect(x: 0, y: 0, width: 18, height: 54))
+        }
+        let average = try PaletteSampler.sample(frame)
+        XCTAssertGreaterThan(average.left.b, 0)
+        let dominant = try PaletteSampler.sample(frame, mode: .dominant)
+        XCTAssertEqual(dominant.left, SampleColor(255,0,0))
+        XCTAssertEqual(dominant.right, SampleColor(255,0,0))
+    }
+
+    func testDominantNeutralFallbackAndTransparency() throws {
+        for level in [0.0, 0.4, 1.0] {
+            let frame = try image {
+                $0.setFillColor(CGColor(gray: level, alpha: 1))
+                $0.fill(CGRect(x: 0, y: 0, width: 96, height: 54))
+            }
+            XCTAssertEqual(try PaletteSampler.sample(frame, mode: .dominant), try PaletteSampler.sample(frame))
+        }
+        XCTAssertThrowsError(try PaletteSampler.sample(image { _ in }, mode: .dominant))
+    }
+
+    func testDominantKeepsSidesIndependentAndRespectsCrop() throws {
+        let frame = try image {
+            $0.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [0,1,0,1])!)
+            $0.fill(CGRect(x: 0, y: 0, width: 96, height: 54))
+            $0.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [1,0,0,1])!)
+            $0.fill(CGRect(x: 19, y: 10, width: 29, height: 34))
+            $0.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [0,0,1,1])!)
+            $0.fill(CGRect(x: 48, y: 10, width: 29, height: 34))
+        }
+        let cropped = try PaletteSampler.sample(frame, inset: 0.2, mode: .dominant)
+        XCTAssertEqual(cropped.left, SampleColor(255,0,0))
+        XCTAssertEqual(cropped.right, SampleColor(0,0,255))
+    }
     func image(draw: (CGContext) -> Void) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(data: nil, width: 96, height: 54,
             bitsPerComponent: 8, bytesPerRow: 384, space: CGColorSpace(name: CGColorSpace.sRGB)!,

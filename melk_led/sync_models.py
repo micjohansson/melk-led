@@ -29,6 +29,8 @@ class Target(Model):
 
 
 class Settings(Model):
+    sampling_mode: Literal["average", "dominant"] = "average"
+    saturation: float = Field(default=1, ge=0, le=3)
     brightness: int = Field(default=20, ge=0, le=100)
     follow_brightness: bool = False
     smoothing: float = Field(default=.65, ge=0, le=.95)
@@ -36,6 +38,8 @@ class Settings(Model):
 
 
 class SettingsPatch(Model):
+    sampling_mode: Literal["average", "dominant"] | None = None
+    saturation: float | None = Field(default=None, ge=0, le=3)
     brightness: int | None = Field(default=None, ge=0, le=100)
     follow_brightness: bool | None = None
     smoothing: float | None = Field(default=None, ge=0, le=.95)

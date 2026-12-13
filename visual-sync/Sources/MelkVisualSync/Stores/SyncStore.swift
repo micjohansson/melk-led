@@ -16,6 +16,8 @@ final class SyncStore {
     var followBrightness = false
     var smoothing = 0.65
     var cropInset = 0.0
+    var samplingMode: SamplingMode = .average
+    var saturation = 1.0
     private(set) var palette: Palette?
     private(set) var running = false
     private(set) var stopping = false
@@ -37,7 +39,7 @@ final class SyncStore {
     var busy: Bool { running || stopping || loadingProfile || loadingSources || loadingDevices }
 
     var settings: SyncSettings {
-        SyncSettings(brightness: brightness, followBrightness: followBrightness, smoothing: smoothing, cropInset: cropInset)
+        SyncSettings(brightness: brightness, followBrightness: followBrightness, smoothing: smoothing, cropInset: cropInset, samplingMode: samplingMode, saturation: saturation)
     }
 
     var companionStatus: CompanionStatus {
@@ -48,6 +50,8 @@ final class SyncStore {
     }
 
     func applySettings(_ patch: SettingsPatch) {
+        if let value = patch.samplingMode { samplingMode = value }
+        if let value = patch.saturation { saturation = value }
         if let value = patch.brightness { brightness = value }
         if let value = patch.followBrightness { followBrightness = value }
         if let value = patch.smoothing { smoothing = value }
@@ -87,6 +91,8 @@ final class SyncStore {
         followBrightness = profile.settings.followBrightness
         smoothing = profile.settings.smoothing
         cropInset = profile.settings.cropInset
+        samplingMode = profile.settings.samplingMode
+        saturation = profile.settings.saturation
         activeProfileId = profile.id
         errorMessage = nil
         phase = "idle"
@@ -171,7 +177,7 @@ final class SyncStore {
                 // Confirm usable capture before powering on any lights.
                 let firstImage = try await self.capture.image(from: source)
                 try Task.checkCancellation()
-                self.palette = try PaletteSampler.sample(firstImage, inset: self.cropInset)
+                self.palette = try PaletteSampler.sample(firstImage, inset: self.cropInset, mode: self.samplingMode).saturated(by: self.saturation)
                 var mapping: LightMapping?
                 var fixedBrightness: Int?
                 if output {
@@ -188,6 +194,8 @@ final class SyncStore {
                 var activeSource = source
                 // Connection setup may take seconds; don't smooth against a stale preflight sample.
                 self.palette = nil
+                var previousSample: Palette?
+                var previousMode = self.samplingMode
                 let began = ProcessInfo.processInfo.systemUptime
                 var firstCompletion: TimeInterval?
                 var nextSourceCheck = began + 2
@@ -205,8 +213,12 @@ final class SyncStore {
                     // Snapshot live controls once per frame, before any API await.
                     let inset = self.cropInset, retention = self.smoothing
                     let follow = self.followBrightness, level = Int(self.brightness)
-                    let sample = try PaletteSampler.sample(image, inset: inset)
-                    let smoothed = sample.smoothed(from: self.palette, retention: retention, blackIsImmediate: follow)
+                    let mode = self.samplingMode, saturation = self.saturation
+                    if mode != previousMode { previousSample = nil; previousMode = mode }
+                    let sample = try PaletteSampler.sample(image, inset: inset, mode: mode)
+                    let filtered = sample.smoothed(from: previousSample, retention: retention, blackIsImmediate: follow)
+                    previousSample = filtered
+                    let smoothed = filtered.saturated(by: saturation)
                     self.palette = smoothed
                     if let mapping {
                         if !follow, fixedBrightness != level {

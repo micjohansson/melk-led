@@ -2,6 +2,16 @@ import XCTest
 @testable import SyncCore
 
 final class ProfileTests: XCTestCase {
+    func testLegacySettingsDefaultToUnmodifiedAverageSampling() throws {
+        let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let legacy = Data(#"{"brightness":30,"follow_brightness":true,"smoothing":0.4,"crop_inset":0.05}"#.utf8)
+        let settings = try decoder.decode(SyncSettings.self, from: legacy)
+        XCTAssertEqual(settings.samplingMode, .average)
+        XCTAssertEqual(settings.saturation, 1)
+        let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
+        let custom = SyncSettings(samplingMode: .dominant, saturation: 1.8)
+        XCTAssertEqual(try decoder.decode(SyncSettings.self, from: encoder.encode(custom)), custom)
+    }
     func testWindowMatchingDoesNotSilentlyChooseAnotherAppOrAmbiguousWindow() throws {
         let saved = SourceReference(kind: "window", identifier: "window:1", title: "Film", application: "player")
         let reopened = SourceReference(kind: "window", identifier: "window:2", title: "Film", application: "player")

@@ -10,7 +10,7 @@ final class AutomationIntegrationTests: XCTestCase {
         }
         let client = AutomationClient(baseURL: baseURL)
         let draft = SyncProfile(name: "Temporary integration preview", source: SourceReference(kind: "display", identifier: "display:test", title: "Test display"),
-            settings: SyncSettings(), leftTargets: [], rightTargets: [], sendToLights: false)
+            settings: SyncSettings(samplingMode: .dominant, saturation: 1.8), leftTargets: [], rightTargets: [], sendToLights: false)
         let profile = try await client.save(draft, creating: true)
         let token = try await client.register()
         let status = CompanionStatus(running: false, stopping: false, loading: false, profileId: nil, sourceId: nil,
@@ -25,6 +25,8 @@ final class AutomationIntegrationTests: XCTestCase {
         let delivered = try await client.poll(session: token, status: status, sources: [])
         XCTAssertEqual(delivered?.profile?.id, profile.id)
         XCTAssertEqual(delivered?.profile?.sendToLights, false)
+        XCTAssertEqual(delivered?.profile?.settings.samplingMode, .dominant)
+        XCTAssertEqual(delivered?.profile?.settings.saturation, 1.8)
         let command = try XCTUnwrap(delivered)
         try await client.acknowledge(session: token, command: command.id, error: nil)
         let (data, _) = try await URLSession.shared.data(from: baseURL.appendingPathComponent("sync/commands/\(command.id)"))

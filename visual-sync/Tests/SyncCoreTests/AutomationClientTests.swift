@@ -35,12 +35,14 @@ final class AutomationClientTests: XCTestCase {
             XCTAssertEqual(body["session"] as? String, "token")
             XCTAssertEqual((body["status"] as? [String:Any])?["phase"] as? String, "idle")
             XCTAssertNotNil((body["status"] as? [String:Any])?["updates_per_second"])
-            return (200, "{\"command\":{\"id\":\"cmd\",\"action\":\"settings\",\"settings\":{\"follow_brightness\":true}}}")
+            return (200, "{\"command\":{\"id\":\"cmd\",\"action\":\"settings\",\"settings\":{\"follow_brightness\":true,\"sampling_mode\":\"dominant\",\"saturation\":1.8}}}")
         }
         let status = CompanionStatus(running: false, stopping: false, loading: false, profileId: nil, sourceId: nil,
             message: "idle", error: nil, sendToLights: false, settings: SyncSettings(), updates: 0, updatesPerSecond: 0)
         let command = try await client().poll(session: "token", status: status, sources: [])
         XCTAssertEqual(command?.id, "cmd")
         XCTAssertEqual(command?.settings?.followBrightness, true)
+        XCTAssertEqual(command?.settings?.samplingMode, .dominant)
+        XCTAssertEqual(command?.settings?.saturation, 1.8)
     }
 }

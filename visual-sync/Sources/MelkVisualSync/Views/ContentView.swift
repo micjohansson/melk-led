@@ -29,6 +29,20 @@ struct ContentView: View {
                     .disabled(store.busy)
                     Text("Grant Screen Recording access when asked. This app's windows are excluded from display sampling. Captured pixels stay in memory.")
                         .font(.caption).foregroundStyle(.secondary)
+                    Picker("Colour sampling", selection: $store.samplingMode) {
+                        Text("Average").tag(SamplingMode.average)
+                        Text("Dominant colour").tag(SamplingMode.dominant)
+                    }
+                    Text("Dominant colour favours larger, vivid colour regions over greys and shadows. It can look brighter and change more abruptly than Average.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text("Saturation")
+                        Slider(value: $store.saturation, in: 0...3, step: 0.1)
+                        Text("\(Int((store.saturation * 100).rounded()))%")
+                            .monospacedDigit().frame(width: 110)
+                    }
+                    Text("100% preserves sampled saturation; higher values intensify existing colours. Greys and black stay neutral. Applies live.")
+                        .font(.caption).foregroundStyle(.secondary)
                     HStack {
                         Text("Inset crop")
                         Slider(value: $store.cropInset, in: 0...0.3, step: 0.01)
@@ -67,7 +81,7 @@ struct ContentView: View {
                 }
             }
             .formStyle(.grouped)
-            Text("Brightness, dimming, smoothing and crop apply live. Stop before changing source or light assignments.")
+            Text("Sampling, saturation, brightness, dimming, smoothing and crop apply live. Stop before changing source or light assignments.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 swatch("Left half", color: store.palette?.left)
