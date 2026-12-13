@@ -206,7 +206,7 @@ final class SyncStore {
                 var firstCompletionCount = 0
                 var nextSourceCheck = began + 2
                 while !Task.isCancelled {
-                    let frameStart = ProcessInfo.processInfo.systemUptime
+                    var frameStart = ProcessInfo.processInfo.systemUptime
                     var refresh = frameStart >= nextSourceCheck
                     let captured = try await CaptureRetry.frame(capture: {
                         if refresh {
@@ -219,6 +219,9 @@ final class SyncStore {
                         self.capturePaused(error)
                     })
                     if captured.recovered {
+                        // A long pause must not consume the next frame's pacing
+                        // budget and cause two back-to-back output pairs.
+                        frameStart = ProcessInfo.processInfo.systemUptime
                         previousSample = nil
                         firstCompletion = nil
                         self.achievedHz = 0
