@@ -1,0 +1,149 @@
+# Melk Visual Sync prototype
+
+A native macOS 14+ companion app that samples a display or window and sends
+left/right colours to assigned devices/groups through the existing local LED API. The API owns Bluetooth;
+this app never connects directly to the controllers. Keep the original MelkLED
+app and phone controller apps closed while using light output.
+
+## Build and open
+
+From the repository root, with Xcode and its command-line tools available:
+
+```bash
+./script/build_and_run.sh
+```
+
+The Codex **Run** action uses the same script. The app bundle is generated at
+`dist/Melk Visual Sync.app`; it is locally ad-hoc signed. No Python packages
+are needed to build the companion app. The existing LED API still needs its
+Python environment and Bluetooth setup.
+
+Build without opening with `--build-only`, or use `--verify` to build, open,
+and check the process. `--debug` opens the bundled executable in LLDB;
+`--logs` streams process logs. The script stops only a previous instance of
+MelkVisualSync; it does not stop/start the API or the original MelkLED app.
+
+## First use
+
+1. Start LED API. Keep MelkLED closed. Preview alone does not need the API.
+2. In Melk Visual Sync, click **Refresh sources**. Grant Screen Recording
+   access if macOS asks. If necessary enable Melk Visual Sync in System
+   Settings → Privacy & Security → Screen & System Audio Recording, then
+   quit/reopen the app and refresh again. The name of this settings pane
+   varies by macOS version.
+3. Choose a display or a named onscreen window. The companion's own windows
+   are excluded from display sampling and the window list.
+4. Leave **Send colours to lights** off and click **Start preview**. The two
+   swatches show the smoothed averages of the left/right halves of the source.
+5. Stop the preview. Click **Connect API** and check the device assignments.
+   Each side's menu supports multiple device aliases and groups from `/devices`.
+   Nested groups are expanded; repeated physical controllers on one side are
+   updated once. A controller cannot appear on both sides. An unused side can
+   be cleared, for example to let the whole `wallbars` group follow the left
+   half only. Use aliases in group membership; raw-address members and names
+   shared by a device and group must be corrected in the API configuration.
+6. Enable **Send colours to lights**, keep the initial brightness at 20%,
+   then click **Start sync**. Assigned lights are powered on and set to
+   the chosen brightness. Colours follow the source at up to 5 updates/sec.
+7. **Stop** (Command-period) stops further requests. Lights keep their last
+   colour/brightness; no previous state can be read or restored. Closing the
+   last window quits the companion. The API remains available for other use.
+
+Brightness (0–100%), dimming mode, crop and smoothing can be adjusted during
+preview or sync; each new frame uses the current values. Switching from dimming
+to fixed brightness restores the slider's fixed level on every assigned device.
+Stop to change the source, assignments, or preview/output mode. Selections and
+group membership are resolved again when starting. There is no automatic start
+or saved capture-source choice.
+
+## Controls and behaviour
+
+- **Inset crop** removes the same fraction from each source edge, then splits
+  the remaining area into left/right halves. Use it to reduce window chrome
+  or video borders; this is not an arbitrary rectangle selector.
+- **Smoothing** is previous-colour retention. At 0% each sampled frame is used
+  directly; the initial 65% produces gentler transitions at the cost of lag.
+- **Brightness** sets a fixed controller brightness once per start when
+  **Dim lights with darker colours** is off (the default).
+- Enable **Dim lights with darker colours** to make the slider a maximum
+  brightness. Each side's intensity is its brightest RGB channel divided by
+  255; for example, a half-intensity colour with an 80% ceiling requests 40%.
+  Hue/saturation are preserved by normalising RGB before applying brightness,
+  avoiding double dimming. This is sampled intensity, not calibrated luminance.
+  Black explicitly requests 0% and bypasses smoothing on the next update;
+  other changes follow the smoothing setting. Near-black values may round
+  to 0% because brightness is expressed as integer percentages. Swatches show
+  sampled colours plus the target brightness for checking output in preview.
+  Startup uses 0% until the first frame when this mode is enabled.
+- Frames are captured at small resolution with ScreenCaptureKit, converted
+  to sRGB, and spatially averaged. Pixels are processed in memory; screenshots
+  and video are not saved or sent to the API. Only RGB numbers are sent to
+  `127.0.0.1:8765`.
+- Capture and the colour requests run sequentially with a 200 ms minimum
+  frame interval. If work is slow, updates slow down; no frame queue or
+  catch-up burst is created. Left/right writes are not atomic or guaranteed
+  to appear simultaneously. The UI's rate includes capture and API work.
+  Brightness following adds a brightness request before each side's colour
+  request per device. Fixed brightness changes are sent once per change.
+  More devices and extra writes count toward the same frame timing budget;
+  achieved rate may fall below 5 Hz rather than accumulating queued frames.
+- Source availability is checked about every two seconds. A disappearing or
+  minimised window, capture error, or API error stops the run. Reopen/select
+  the source and restart explicitly. An API request already received by the
+  server may finish after Stop; this client cannot revoke a server-side BLE
+  command. Previously changed lights are not rolled back after an error.
+
+## Manual smoke test
+
+```bash
+open visual-sync/fixtures/colour-test.html
+```
+
+Choose that browser window as the source, with 0% smoothing for the first
+check. Browser chrome can slightly affect averages; try a small inset crop.
+
+1. Preview: left should be red, right blue. Swap sides on the page and check
+   that the swatches swap. The lights should remain unchanged in preview mode.
+2. Output: connect the API, verify alias assignments, enable output, then
+   repeat. Both bars should match their respective halves.
+3. Try Black, then Reset. Test smoothing at 65% and compare transition lag.
+   Stop, enable brightness following, and repeat. Black should show target
+   brightness 0%; Dim grey should dim both sides. Keyboard B/D hides fixture
+   controls/text while selecting black/dim grey; R restores the page. Crop
+   out browser chrome to sample a fully black region.
+4. Stop and verify updates stop. Restart with a display source, then a window
+   source. Move/resize the window and check which content is followed.
+5. Close/minimise the source window; the run should stop with an explanation.
+   Stop the API during light output and verify the error stops further updates.
+
+The fixture has no external assets or network calls. It is an aid for visual
+checks, not an optical latency measurement.
+
+## Automated checks
+
+```bash
+swift test --package-path visual-sync --scratch-path build/visual-sync
+```
+
+Tests use synthetic sRGB images and a mock HTTP transport. They cover channel
+order, left/right regions, inset crop, black/transparent pixels, smoothing,
+mapping validation, command payloads, and stopping the remaining writes after
+an API failure. Brightness tests check intensity/ceiling mapping, colour
+normalisation, independent side levels and exact-black smoothing bypass.
+They do not request screen access or change real lights.
+Group tests cover nested expansion, physical-address deduplication, cross-side
+overlap rejection, cycles, unknown/empty groups, and one unused side.
+
+## Prototype limits
+
+One visual source feeds two regions, each assigned to one or more controllers.
+Entire-screen and onscreen
+window capture support local video players and stream-player/OBS projector
+windows when macOS allows their content to be captured. Protected video may
+be blank. There is no direct stream URL/OBS integration, music/audio capture,
+alert priority/override handling, per-pixel strip control, saved profiles,
+automatic reconnect/resume, or calibrated HDR/colour-temperature processing.
+HDR content may look different after sRGB conversion. Long-term reliability,
+CPU use, capture permissions and physical visual sync need user testing.
+
+Capture API reference: [Apple ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit).

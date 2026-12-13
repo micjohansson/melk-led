@@ -149,6 +149,30 @@ App conventions:
   fresh references, scene-step diagnosis, and local JSON observation reports.
 - `tests/` — offline unit tests (no hardware).
 
+## Visual-sync companion: `visual-sync/`
+
+SwiftPM macOS 14+ app, separate from the original CoreBluetooth app. Uses
+ScreenCaptureKit screenshots and the localhost Python API; never instantiate
+a BLE controller here. Preview-only by default; source refresh is explicit
+because it may request Screen Recording access. Keep captured pixels in
+memory and send only RGB values to localhost.
+
+- `Sources/SyncCore/`: sRGB sampling, smoothing, mapping validation, HTTP API.
+- `Sources/MelkVisualSync/`: capture, observable run state, native views/app.
+- `Tests/SyncCoreTests/`: synthetic pixel and mock-network checks, no hardware.
+- `script/build_and_run.sh`: root build/bundle/launch path; Codex Run action.
+
+One selected source, two regions assigned to devices/groups, at most one sequential
+frame/pair in progress. Stop/cancellation checks guard every frame/request;
+the server may still complete a received BLE command. Stopping leaves last
+light state. Do not claim optical latency or exact controller synchronisation.
+Optional brightness following uses max-channel intensity, normalised RGB and
+per-side brightness ceilings; exact black bypasses smoothing and requests 0%.
+Brightness, dimming, crop and smoothing are read live per frame. Source/output
+mode and assignments stay fixed per run. Expand nested groups, deduplicate by
+physical address within each side, and reject cross-side overlaps before any
+light command. One side may be empty, but not both. Group members must be aliases.
+
 ## macOS Bluetooth (TCC) — the launch story
 
 Getting BLE to run at all on macOS 26 (Tahoe) took real effort; do not

@@ -18,6 +18,15 @@ as the reference protocol implementation and CLI. Note that a strip accepts
 only one BLE connection at a time, so close the app before driving the same
 strip from the CLI (and vice versa).
 
+## Screen/window sync prototype
+
+The native companion in [`visual-sync/`](visual-sync/README.md) samples a
+display or window and sends smoothed left/right colours through the local
+API at up to 5 Hz. It starts in preview-only mode and shares the API's
+existing Bluetooth connections. Build/open it with
+`./script/build_and_run.sh`, or the Codex Run action. See its README for
+capture permissions, the manual test page, and current limitations.
+
 ## Install
 
 ```bash
