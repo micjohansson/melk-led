@@ -41,16 +41,16 @@ final class LightAPITests: XCTestCase {
         var targets: [String] = []
         MockProtocol.handler = { request in
             if request.url?.path == "/devices" {
-                return (200, #"{"devices":{"a":"SAME","alias":"same","b":"OTHER"},"groups":{}}"#)
+                return (200, #"{"devices":{"a":"SAME","alias":"same","b":"OTHER"},"groups":{"a":["b"]}}"#)
             }
             XCTAssertEqual(request.url?.path, "/lights/off")
             let target = try MockProtocol.body(request)["target"] as! String
             targets.append(target)
-            return target == "a" ? (502, #"{"detail":"unavailable"}"#) : (200, #"{"status":"ok"}"#)
+            return target == "SAME" ? (502, #"{"detail":"unavailable"}"#) : (200, #"{"status":"ok"}"#)
         }
         do { try await makeAPI().turnOffAll(); XCTFail("Partial failure must be reported") }
         catch { XCTAssertTrue(error.localizedDescription.contains("a:")) }
-        XCTAssertEqual(targets, ["a", "b"])
+        XCTAssertEqual(targets, ["SAME", "OTHER"])
     }
 
     func testOffNeverTreatsAnEmptyConfigurationAsSuccess() async {

@@ -131,7 +131,9 @@ public actor LightAPI {
         for alias in configuration.devices.keys.sorted() {
             guard let address = configuration.devices[alias], seen.insert(address.lowercased()).inserted else { continue }
             try Task.checkCancellation()
-            do { _ = try await request("lights/off", body: ["target": alias]) }
+            // Use the physical address so a group sharing an alias's name
+            // cannot redirect this all-device operation.
+            do { _ = try await request("lights/off", body: ["target": address]) }
             catch {
                 if Task.isCancelled { throw CancellationError() }
                 failures.append("\(alias): \(error.localizedDescription)")
