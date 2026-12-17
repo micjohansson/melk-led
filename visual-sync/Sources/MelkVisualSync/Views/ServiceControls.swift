@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import SyncCore
 
 struct ServiceControls: View {
     @Bindable var store: SyncStore
@@ -9,7 +10,8 @@ struct ServiceControls: View {
     static var releaseLabel: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development"
         let channel = Bundle.main.object(forInfoDictionaryKey: "MelkReleaseLabel") as? String ?? ""
-        return "\(version) · \(channel)"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "\(version) · \(channel) (build \(build))"
     }
 
     var body: some View {
@@ -17,6 +19,11 @@ struct ServiceControls: View {
             HStack {
                 Button("Start LED API") { startAPI() }
                 Button("Check API") { Task { await store.refreshDevices() } }.disabled(store.busy)
+                Button("API docs") {
+                    launchMessage = NSWorkspace.shared.open(LightAPI.baseURL.appendingPathComponent("docs"))
+                        ? "API docs opened in your browser. The LED API must be running."
+                        : "Could not open API docs. Open http://127.0.0.1:8765/docs in your browser."
+                }
                 Text(store.apiStatus).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(store.poweringOff ? "Turning lights off…" : "Turn all lights off") { automation.turnOffLights() }

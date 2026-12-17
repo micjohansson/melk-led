@@ -28,6 +28,7 @@ certificate or bundle identifier may require granting Screen Recording again.
 2. Click Start LED API if needed. This opens the existing API launcher in
    Terminal; Bluetooth permission belongs to that launch path. Click Check API
    after the server starts. API control remains an explicit per-session opt-in.
+   API docs opens http://127.0.0.1:8765/docs in your default browser.
 3. Refresh capture sources when ready, grant Screen Recording if requested,
    then load or start a saved profile. Nothing captures automatically at launch.
 4. Stop sync leaves the lights at their last colour. Turn all lights off stops
@@ -49,6 +50,28 @@ so Screen Recording permission can persist. Start with a preview after updating,
 then check saved profiles, NDI output, fullscreen recovery and Turn all lights off.
 If off reports a controller failure, reachable controllers are still attempted;
 verify the physical lights and reconnect missing controllers before retrying.
+
+Before merging the beta changes, check:
+
+- Open the installed ~/Applications app. Confirm Beta 1, build 2, your saved
+  profiles are present, and capture/sync API control do not start automatically.
+- With the API stopped, Check API should report unavailable. Start LED API,
+  wait for startup, then Check API should report connected. API docs should
+  open the interactive local documentation in your default browser.
+- Start preview, then your NDI wallbars profile. Confirm Screen Recording still
+  works without resetting its permission entry and both wallbars follow video.
+- Switch fullscreen apps. Confirm pause/resume still works. Stop must keep it
+  stopped when returning to the projector desktop.
+- Start sync again and click Turn all lights off. Both wallbars should turn
+  off, sync should stop, and the sync API control switch should be off. Returning
+  to the projector or waiting should not relight them. Repeat while capture is
+  paused, or while a profile is starting, allowing in-flight commands to finish.
+- Quit/reopen the companion. Profiles should persist, nothing should start
+  automatically, and a selected profile should still start normally. The API
+  can remain running independently. Help → Beta guide should open this guide.
+
+Optional: with one controller unavailable, Off should report the failure while
+still attempting other configured lights. Restore the controller afterward.
 
 This beta sends commands through localhost and keeps screenshots in memory.
 The local API has no user authentication; keep it bound to localhost. There is
