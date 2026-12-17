@@ -30,22 +30,25 @@ final class SyncStore {
     private(set) var loadingProfile = false
     private(set) var activeProfileId: String?
     private(set) var phase = "idle"
+    private(set) var poweringOff = false
+    private(set) var apiStatus = "API not checked"
 
     @ObservationIgnored private let capture = CaptureService()
     @ObservationIgnored private let api = LightAPI()
     private var configuredDevices: [String: String] = [:]
     @ObservationIgnored private var runTask: Task<Void, Never>?
+    @ObservationIgnored private var powerOffTask: Task<Void, Never>?
 
-    var busy: Bool { running || stopping || loadingProfile || loadingSources || loadingDevices }
+    var busy: Bool { running || stopping || poweringOff || loadingProfile || loadingSources || loadingDevices }
 
     var settings: SyncSettings {
         SyncSettings(brightness: brightness, followBrightness: followBrightness, smoothing: smoothing, cropInset: cropInset, samplingMode: samplingMode, saturation: saturation)
     }
 
     var companionStatus: CompanionStatus {
-        CompanionStatus(running: running, stopping: stopping, loading: loadingProfile,
+        CompanionStatus(running: running, stopping: stopping, loading: loadingProfile || poweringOff,
             profileId: activeProfileId, sourceId: selectedSource.isEmpty ? nil : selectedSource,
-            message: status, error: errorMessage, sendToLights: sendToLights, phase: loadingProfile ? "loading_profile" : phase,
+            message: status, error: errorMessage, sendToLights: sendToLights, phase: poweringOff ? "turning_off" : (loadingProfile ? "loading_profile" : phase),
             settings: settings, updates: completedFrames, updatesPerSecond: achievedHz)
     }
 
@@ -151,7 +154,9 @@ final class SyncStore {
             errorMessage = nil
             phase = "idle"
             status = "LED API connected. Check the left and right assignments."
+            apiStatus = "API connected at last check"
         } catch {
+            apiStatus = "API unavailable at last check"
             errorMessage = "Could not reach the LED API. Start LED API, then reconnect. \(error.localizedDescription)"
         }
     }
@@ -277,6 +282,30 @@ final class SyncStore {
         phase = "paused"
         achievedHz = 0
         status = "Capture paused. Retrying the same source every second; lights hold their last colour. Stop cancels retries. \(error.localizedDescription)"
+    }
+
+    func turnOffAllLights() {
+        guard !poweringOff else { return }
+        poweringOff = true
+        let previousRun = runTask
+        stop()
+        status = "Stopping sync before turning all configured lights off…"
+        errorMessage = nil
+        powerOffTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.poweringOff = false; self.powerOffTask = nil }
+            await previousRun?.value
+            self.status = "Turning all configured lights off…"
+            do {
+                try await self.api.turnOffAll()
+                self.phase = "idle"
+                self.status = "Off commands completed for all configured lights. Sync is stopped."
+            } catch {
+                self.phase = "error"
+                self.status = "Sync is stopped. Could not confirm all lights are off."
+                self.errorMessage = error.localizedDescription
+            }
+        }
     }
 
     func stop() {

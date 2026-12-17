@@ -28,6 +28,8 @@ existing Bluetooth connections. Build/open it with
 capture permissions, the manual test page, and current limitations.
 Saved profiles and sync start/stop/status/settings endpoints are documented
 in [Profiles and API control](visual-sync/PROFILES_API.md).
+For the installable local beta and its **Turn all lights off** control, see
+[Beta installation](visual-sync/BETA.md).
 
 ## Install
 

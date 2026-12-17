@@ -82,7 +82,7 @@ the connection was lost; check status after reconnecting. Command history is
 in memory (last 50 commands) and resets with API restart.
 
 Status contains a nested `status` object with `phase` (`idle`, `loading_profile`,
-`starting`, `previewing`, `running`, `paused`, `stopping`, `error`), `profile_id`,
+`starting`, `previewing`, `running`, `paused`, `stopping`, `turning_off`, `error`), `profile_id`,
 `source_id`, message/error, actual live settings and update counters. Availability
 and status are heartbeat snapshots, not optical/hardware acknowledgements.
 
@@ -94,6 +94,11 @@ Settings patches still apply; profile/source/assignment changes require Stop.
 Retries never select a different window by title. A closed/reopened window with
 a new ID requires Stop and an explicit profile restart. Screen Recording denial,
 user-stopped capture, unrecognised capture errors and API/BLE failures stop the run.
+
+The native beta's **Turn all lights off** action disables the bridge session,
+cancels profile loading, stops/drains sync's submitted request and sends Off to
+each configured physical controller once. Re-enable API control explicitly
+afterward. Other light clients remain independent and may issue later commands.
 
 Example commands, after obtaining IDs from the list endpoints:
 

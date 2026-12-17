@@ -8,6 +8,7 @@ BUNDLE_ID="local.melkled.visualsync"
 APP_BUNDLE="$ROOT_DIR/dist/Melk Visual Sync.app"
 PACKAGE="$ROOT_DIR/visual-sync"
 SCRATCH="$ROOT_DIR/build/visual-sync"
+. "$PACKAGE/release.env"
 SIGNING_FILE="$HOME/Library/Application Support/MelkLED/visual-sync-signing-identity"
 
 case "$MODE" in
@@ -49,8 +50,9 @@ BIN_DIR="$(/usr/bin/swift build --package-path "$PACKAGE" --scratch-path "$SCRAT
 <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
 <key>CFBundleName</key><string>Melk Visual Sync</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>$MELK_VERSION</string>
+<key>CFBundleVersion</key><string>$MELK_BUILD_NUMBER</string>
+<key>MelkReleaseLabel</key><string>Beta $MELK_BETA_NUMBER</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -61,6 +63,8 @@ BIN_DIR="$(/usr/bin/swift build --package-path "$PACKAGE" --scratch-path "$SCRAT
 </dict></dict></dict>
 </dict></plist>
 PLIST
+/bin/mkdir -p "$APP_BUNDLE/Contents/Resources"
+/bin/cp "$PACKAGE/BETA.md" "$APP_BUNDLE/Contents/Resources/BetaGuide.txt"
 /usr/bin/codesign --force --deep --timestamp=none --sign "$SIGNING_IDENTITY" "$APP_BUNDLE"
 /usr/bin/codesign --verify --deep --strict "$APP_BUNDLE"
 /bin/mkdir -p "$(/usr/bin/dirname "$SIGNING_FILE")"

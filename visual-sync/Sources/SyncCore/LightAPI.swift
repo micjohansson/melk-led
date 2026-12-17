@@ -85,14 +85,24 @@ public actor LightAPI {
     private func request(_ path: String, body: [String: Any]? = nil) async throws -> Data {
         try Task.checkCancellation()
         var request = URLRequest(url: baseURL.appendingPathComponent(path))
-        request.timeoutInterval = 70 // Includes the existing BLE connect/login/retry path.
+        request.timeoutInterval = body == nil ? 4 : 70 // Writes include BLE connect/login/retry.
         request.cachePolicy = .reloadIgnoringLocalCacheData
         if let body {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
-        let (data, response) = try await session.data(for: request)
+        let data: Data
+        let response: URLResponse
+        if body != nil {
+            // A received BLE request cannot be revoked by cancelling its HTTP
+            // client. Settle this one request before Stop completes, so a later
+            // power-off is sent after it, not while it is still retrying.
+            let transport = Task { try await session.data(for: request) }
+            (data, response) = try await transport.value
+        } else {
+            (data, response) = try await session.data(for: request)
+        }
         try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse else {
             throw SyncError.message("The LED API returned an invalid response.")
@@ -112,6 +122,24 @@ public actor LightAPI {
 
     public func devices() async throws -> DeviceConfiguration {
         try JSONDecoder().decode(DeviceConfiguration.self, from: await request("devices"))
+    }
+
+    public func turnOffAll() async throws {
+        let configuration = try await devices()
+        var seen = Set<String>(), failures: [String] = []
+        guard !configuration.devices.isEmpty else { throw SyncError.message("No lights are configured in the LED API.") }
+        for alias in configuration.devices.keys.sorted() {
+            guard let address = configuration.devices[alias], seen.insert(address.lowercased()).inserted else { continue }
+            try Task.checkCancellation()
+            do { _ = try await request("lights/off", body: ["target": alias]) }
+            catch {
+                if Task.isCancelled { throw CancellationError() }
+                failures.append("\(alias): \(error.localizedDescription)")
+            }
+        }
+        if !failures.isEmpty {
+            throw SyncError.message("Some lights could not be turned off. Other configured lights were attempted. " + failures.joined(separator: "; "))
+        }
     }
 
     public func prepare(_ mapping: LightMapping, brightness: Int) async throws {

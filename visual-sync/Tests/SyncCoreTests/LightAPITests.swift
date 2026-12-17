@@ -37,6 +37,30 @@ final class MockProtocol: URLProtocol {
 }
 
 final class LightAPITests: XCTestCase {
+    func testOffDeduplicatesPhysicalControllersAndAttemptsAllAfterFailure() async {
+        var targets: [String] = []
+        MockProtocol.handler = { request in
+            if request.url?.path == "/devices" {
+                return (200, #"{"devices":{"a":"SAME","alias":"same","b":"OTHER"},"groups":{}}"#)
+            }
+            XCTAssertEqual(request.url?.path, "/lights/off")
+            let target = try MockProtocol.body(request)["target"] as! String
+            targets.append(target)
+            return target == "a" ? (502, #"{"detail":"unavailable"}"#) : (200, #"{"status":"ok"}"#)
+        }
+        do { try await makeAPI().turnOffAll(); XCTFail("Partial failure must be reported") }
+        catch { XCTAssertTrue(error.localizedDescription.contains("a:")) }
+        XCTAssertEqual(targets, ["a", "b"])
+    }
+
+    func testOffNeverTreatsAnEmptyConfigurationAsSuccess() async {
+        MockProtocol.handler = { request in
+            XCTAssertEqual(request.url?.path, "/devices")
+            return (200, #"{"devices":{},"groups":{}}"#)
+        }
+        do { try await makeAPI().turnOffAll(); XCTFail("No lights is not a successful power-off") }
+        catch { XCTAssertTrue(error.localizedDescription.contains("No lights")) }
+    }
     func makeAPI() -> LightAPI {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockProtocol.self]
