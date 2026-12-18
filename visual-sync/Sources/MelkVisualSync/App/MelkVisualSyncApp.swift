@@ -23,6 +23,15 @@ struct MelkVisualSyncApp: App {
                 Button("Stop sync") { automation.stop() }
                     .keyboardShortcut(".", modifiers: .command)
                     .disabled(!automation.canStop)
+                Button("Turn all lights off") { automation.turnOffLights() }
+                    .disabled(store.poweringOff || store.stoppingAPI)
+            }
+            CommandGroup(replacing: .help) {
+                Button("Beta guide") {
+                    if let guide = Bundle.main.url(forResource: "BetaGuide", withExtension: "txt") {
+                        NSWorkspace.shared.open(guide)
+                    }
+                }
             }
             CommandGroup(replacing: .newItem) {}
         }

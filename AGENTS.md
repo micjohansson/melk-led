@@ -177,6 +177,26 @@ superseded profile-loading tasks. No second HTTP listening port or BLE owner.
 - `Sources/MelkVisualSync/`: capture, observable run state, native views/app.
 - `Tests/SyncCoreTests/`: synthetic pixel and mock-network checks, no hardware.
 - `script/build_and_run.sh`: root build/bundle/launch path; Codex Run action.
+- `scripts/package-visual-sync.py`: local beta ZIP/checksum and optional per-user
+  install into ~/Applications, preserving the signed bundle. Local API launcher
+  paths are generated in Application Support, never embedded in release files.
+- `visual-sync/release.env`: companion version/build/beta numbers. Local beta
+  still requires the checkout's Python API; do not describe it as standalone or
+  notarized. Installer backs up a previous matching app and rejects foreign IDs.
+
+Stop LED API disables the bridge, cancels profile work and drains the current
+run before invoking the locally generated Stop launcher. The helper only kills
+API processes from its configured checkout, never arbitrary port listeners.
+Report stopped only after connection refusal; HTTP error responses and timeouts
+do not prove shutdown. Lights retain their last state. Block new starts and Off
+while service shutdown is pending; restarting the API never resumes sync itself.
+
+Turn all lights off cancels profile work and disables this bridge session so
+queued remote starts cannot relight devices. Await the stopped run (including
+its submitted HTTP write) before sending Off. Preserve the unstructured write
+transport's settlement before cancellation completes; never send follow-up
+frames after Stop. Off expands all configured aliases, deduplicates addresses,
+attempts reachable devices even after a failure, and reports partial failures.
 
 One selected source, two regions assigned to devices/groups, at most one sequential
 frame/pair in progress. Stop/cancellation checks guard every frame/request;

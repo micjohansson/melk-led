@@ -1,4 +1,15 @@
-# Melk Visual Sync prototype
+# Melk Visual Sync beta
+
+For local beta installation, everyday controls and update notes, see
+[`BETA.md`](BETA.md). Build, archive, install in `~/Applications`, and open with:
+
+```bash
+.venv/bin/python scripts/package-visual-sync.py --install
+```
+
+This is a local beta using the existing checkout's Python API environment.
+It is not yet a self-contained, notarized public download. Daily use should
+launch the installed app; the development Run action opens the staging app.
 
 A native macOS 14+ companion app that samples a display or window and sends
 left/right colours to assigned devices/groups through the existing local LED API. The API owns Bluetooth;

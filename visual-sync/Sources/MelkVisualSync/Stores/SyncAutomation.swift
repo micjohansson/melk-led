@@ -23,7 +23,23 @@ final class SyncAutomation {
 
     init(store: SyncStore) { self.store = store }
 
-    var canStop: Bool { !store.stopping && (store.running || working) }
+    var canStop: Bool { !store.stopping && !store.poweringOff && !store.stoppingAPI && (store.running || working) }
+
+    func stopAPI(using launch: @escaping () -> Bool) {
+        guard !store.stoppingAPI, !store.poweringOff, !store.loadingDevices, !store.loadingSources else { return }
+        disableControl()
+        stop()
+        store.stopAPI(using: launch)
+    }
+
+    func turnOffLights() {
+        guard !store.poweringOff, !store.stoppingAPI else { return }
+        // Drop the mailbox lease as well as local work: a queued remote Start
+        // must not arrive just after Off and relight the controllers.
+        disableControl()
+        stop()
+        store.turnOffAllLights()
+    }
 
     func refreshProfiles() async {
         do {

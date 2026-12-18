@@ -29,6 +29,7 @@ struct ProfileControls: View {
             Text("Load applies saved values; Update selected replaces that profile with the current setup. Start profile uses its saved Preview/Lights mode.")
                 .font(.caption).foregroundStyle(.secondary)
             Toggle("Allow sync API control for this session", isOn: Binding(get: { automation.controlEnabled }, set: { automation.setControl($0) }))
+                .disabled(automation.store.poweringOff || automation.store.stoppingAPI)
             Text("Local API clients can read source/window names, start saved profiles and change settings. Captured images remain in this app.")
                 .font(.caption).foregroundStyle(.secondary)
             Text(automation.bridgeMessage).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)

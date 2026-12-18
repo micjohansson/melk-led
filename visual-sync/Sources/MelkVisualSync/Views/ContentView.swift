@@ -10,11 +10,12 @@ struct ContentView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Melk Visual Sync").font(.title2.bold())
-                    Text("Display and window colour sync · Prototype").foregroundStyle(.secondary)
+                    Text("Display and window colour sync · \(ServiceControls.releaseLabel)").foregroundStyle(.secondary)
                 }
                 Spacer()
                 if store.busy { ProgressView().controlSize(.small) }
             }
+            ServiceControls(store: store, automation: automation)
             Form {
                 Section("Profiles and automation") { ProfileControls(automation: automation) }
                 Section("Capture source") {
@@ -106,6 +107,7 @@ struct ContentView: View {
         .padding(22)
         .frame(minWidth: 780, minHeight: 680)
         .onDisappear { automation.disableControl(); automation.stop() }
+        .task { await store.refreshDevices() }
     }
 
     private func targetMenu(_ title: String, selection: Binding<Set<LightTarget>>) -> some View {
