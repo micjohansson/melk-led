@@ -18,8 +18,8 @@ Updates back up the previous installed app under
 are preserved. The ZIP contains only the signed companion and this guide;
 it does not include Python, personal profiles, signing keys or local paths.
 
-The installer writes a local Start LED API.command file in Application Support
-which points to this checkout. Reinstall after moving the checkout. Changing the
+The installer writes local Start LED API.command and Stop LED API.command files
+in Application Support pointing to this checkout. Reinstall after moving it. Changing the
 certificate or bundle identifier may require granting Screen Recording again.
 
 ## Everyday use
@@ -36,8 +36,14 @@ certificate or bundle identifier may require granting Screen Recording again.
    to discard queued remote starts, waits for a submitted light request to
    settle, then powers off every configured physical controller once. Other
    independent API clients can still issue commands afterward.
-5. Keep the API running for other commands; the companion does not own the API
-   server's lifetime. Stop LED API with the existing launcher when finished.
+5. Stop LED API stops sync and disables sync API control, waits for a submitted
+   light request, then opens the checkout's Stop launcher in Terminal. The app
+   reports API stopped only after confirming the endpoint is unreachable. It
+   leaves the lights at their last state; use Turn all lights off before
+   stopping the API if you want them dark. Other API clients lose light control
+   while the server is stopped. Start LED API and Check API restore service.
+   Quitting the companion alone leaves the API running. The stop launcher only
+   targets this checkout's server; it does not kill unrelated port listeners.
 
 For NDI video, keep OBS and its source projector open. Fullscreen/Spaces changes
 may pause capture; the same window resumes automatically when available. Stop
@@ -53,11 +59,15 @@ verify the physical lights and reconnect missing controllers before retrying.
 
 Before merging the beta changes, check:
 
-- Open the installed ~/Applications app. Confirm Beta 1, build 2, your saved
+- Open the installed ~/Applications app. Confirm Beta 1, build 3, your saved
   profiles are present, and capture/sync API control do not start automatically.
 - With the API stopped, Check API should report unavailable. Start LED API,
   wait for startup, then Check API should report connected. API docs should
   open the interactive local documentation in your default browser.
+- With sync active, click Stop LED API. Sync/API control should stop, API stopped
+  should appear, and Check API should report unavailable. Lights should retain
+  their last state. Repeat with the API already stopped, then start it again:
+  Check API and API docs should work and profiles should still start normally.
 - Start preview, then your NDI wallbars profile. Confirm Screen Recording still
   works without resetting its permission entry and both wallbars follow video.
 - Switch fullscreen apps. Confirm pause/resume still works. Stop must keep it

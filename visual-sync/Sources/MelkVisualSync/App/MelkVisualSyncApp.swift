@@ -24,7 +24,7 @@ struct MelkVisualSyncApp: App {
                     .keyboardShortcut(".", modifiers: .command)
                     .disabled(!automation.canStop)
                 Button("Turn all lights off") { automation.turnOffLights() }
-                    .disabled(store.poweringOff)
+                    .disabled(store.poweringOff || store.stoppingAPI)
             }
             CommandGroup(replacing: .help) {
                 Button("Beta guide") {

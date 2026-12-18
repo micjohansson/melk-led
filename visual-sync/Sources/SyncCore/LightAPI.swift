@@ -124,6 +124,22 @@ public actor LightAPI {
         try JSONDecoder().decode(DeviceConfiguration.self, from: await request("devices"))
     }
 
+    public func confirmsStopped() async throws -> Bool {
+        try Task.checkCancellation()
+        var probe = URLRequest(url: baseURL.appendingPathComponent("devices"))
+        probe.timeoutInterval = 1
+        probe.cachePolicy = .reloadIgnoringLocalCacheData
+        do {
+            _ = try await session.data(for: probe)
+            try Task.checkCancellation()
+            return false // Even an HTTP error is a responding server.
+        } catch {
+            try Task.checkCancellation()
+            if let failure = error as? URLError, failure.code == .cannotConnectToHost { return true }
+            throw error
+        }
+    }
+
     public func turnOffAll() async throws {
         let configuration = try await devices()
         var seen = Set<String>(), failures: [String] = []

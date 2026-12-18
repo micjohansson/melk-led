@@ -12,7 +12,8 @@ beta = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(beta)
 
 
-def test_launcher_quotes_checkout_with_spaces_and_keeps_it_local(tmp_path):
+@pytest.mark.parametrize('action,title', [('start', 'Start'), ('stop', 'Stop')])
+def test_launcher_quotes_checkout_with_spaces_and_keeps_it_local(tmp_path, action, title):
     checkout = tmp_path / "checkout with 'quotes' and spaces"
     (checkout / '.venv/bin').mkdir(parents=True)
     (checkout / '.venv/bin/python').touch()
@@ -20,9 +21,9 @@ def test_launcher_quotes_checkout_with_spaces_and_keeps_it_local(tmp_path):
     (checkout / 'scripts/macos-launchers.py').touch()
     support = tmp_path / 'Support'
     beta.write_local_launcher(support, checkout)
-    launcher = support / 'Start LED API.command'
+    launcher = support / f'{title} LED API.command'
     command = launcher.read_text().split('exec ', 1)[1].strip()
-    assert shlex.split(command) == [str(checkout / '.venv/bin/python'), str(checkout / 'scripts/macos-launchers.py'), 'start']
+    assert shlex.split(command) == [str(checkout / '.venv/bin/python'), str(checkout / 'scripts/macos-launchers.py'), action]
     assert launcher.stat().st_mode & 0o777 == 0o700
 
 

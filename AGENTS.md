@@ -184,6 +184,13 @@ superseded profile-loading tasks. No second HTTP listening port or BLE owner.
   still requires the checkout's Python API; do not describe it as standalone or
   notarized. Installer backs up a previous matching app and rejects foreign IDs.
 
+Stop LED API disables the bridge, cancels profile work and drains the current
+run before invoking the locally generated Stop launcher. The helper only kills
+API processes from its configured checkout, never arbitrary port listeners.
+Report stopped only after connection refusal; HTTP error responses and timeouts
+do not prove shutdown. Lights retain their last state. Block new starts and Off
+while service shutdown is pending; restarting the API never resumes sync itself.
+
 Turn all lights off cancels profile work and disables this bridge session so
 queued remote starts cannot relight devices. Await the stopped run (including
 its submitted HTTP write) before sending Off. Preserve the unstructured write

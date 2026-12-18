@@ -36,18 +36,19 @@ def write_local_launcher(support, checkout):
     helper = checkout / "scripts/macos-launchers.py"
     if not python.is_file() or not helper.is_file():
         raise RuntimeError("The local checkout needs .venv and its LED API launcher before installation.")
-    script = ("#!/bin/bash\nset -e\n"
-              "export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin\nexec "
-              + shlex.join([str(python), str(helper), "start"]) + "\n")
-    descriptor, temporary = tempfile.mkstemp(prefix=".api-launcher-", dir=support)
-    try:
-        with os.fdopen(descriptor, "w") as handle:
-            handle.write(script)
-        os.chmod(temporary, 0o700)
-        os.replace(temporary, support / "Start LED API.command")
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    for action, title in [("start", "Start"), ("stop", "Stop")]:
+        script = ("#!/bin/bash\nset -e\n"
+                  "export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin\nexec "
+                  + shlex.join([str(python), str(helper), action]) + "\n")
+        descriptor, temporary = tempfile.mkstemp(prefix=".api-launcher-", dir=support)
+        try:
+            with os.fdopen(descriptor, "w") as handle:
+                handle.write(script)
+            os.chmod(temporary, 0o700)
+            os.replace(temporary, support / f"{title} LED API.command")
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
 
 
 def install(app, applications, support):

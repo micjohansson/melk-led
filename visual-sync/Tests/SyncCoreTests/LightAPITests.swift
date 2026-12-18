@@ -37,6 +37,23 @@ final class MockProtocol: URLProtocol {
 }
 
 final class LightAPITests: XCTestCase {
+    func testShutdownProbeRequiresConnectionRefusal() async throws {
+        MockProtocol.handler = { _ in throw URLError(.cannotConnectToHost) }
+        let stopped = try await makeAPI().confirmsStopped()
+        XCTAssertTrue(stopped)
+    }
+
+    func testHTTPErrorIsStillARespondingServer() async throws {
+        MockProtocol.handler = { _ in (503, "shutting down") }
+        let stopped = try await makeAPI().confirmsStopped()
+        XCTAssertFalse(stopped)
+    }
+
+    func testTimeoutDoesNotConfirmShutdown() async {
+        MockProtocol.handler = { _ in throw URLError(.timedOut) }
+        do { _ = try await makeAPI().confirmsStopped(); XCTFail("Timeout is not proof of shutdown") }
+        catch { XCTAssertEqual((error as? URLError)?.code, .timedOut) }
+    }
     func testOffDeduplicatesPhysicalControllersAndAttemptsAllAfterFailure() async {
         var targets: [String] = []
         MockProtocol.handler = { request in
