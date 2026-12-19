@@ -96,8 +96,10 @@ class SyncBroker:
     def expire(self):
         if self.session and self.clock() - self.seen > 8:
             self.disconnect()
-        if self.pending and self.clock() - self.pending["created"] > 20:
-            self.finish_pending("expired", "Command was not acknowledged within 20 seconds")
+        if self.pending:
+            timeout = 180 if self.pending["action"] == "lights_off" else 20
+            if self.clock() - self.pending["created"] > timeout:
+                self.finish_pending("expired", f"Command was not acknowledged within {timeout} seconds")
 
     def finish_pending(self, state, error=None):
         if self.pending:
@@ -136,9 +138,9 @@ class SyncBroker:
         if not self.session:
             raise HTTPException(503, "Open Melk Visual Sync, refresh sources, and enable API control")
         if self.pending:
-            if action != "stop":
+            if action not in ("stop", "lights_off"):
                 raise HTTPException(409, "Another sync command is still pending")
-            self.finish_pending("superseded", "Replaced by Stop")
+            self.finish_pending("superseded", "Replaced by " + ("Lights Off" if action == "lights_off" else "Stop"))
         if action == "start" and any(self.status.get(key) for key in ("running", "stopping", "loading")):
             raise HTTPException(409, "Stop the current run before starting a profile")
         command = {"id": str(uuid4()), "action": action, "state": "pending", "created": self.clock(), **payload}

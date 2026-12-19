@@ -30,6 +30,8 @@ Saved profiles and sync start/stop/status/settings endpoints are documented
 in [Profiles and API control](visual-sync/PROFILES_API.md).
 For the installable local beta and its **Turn all lights off** control, see
 [Beta installation](visual-sync/BETA.md).
+For Stream Deck buttons using the existing local API, see
+[Stream Deck controls](stream-deck/README.md).
 
 ## Install
 

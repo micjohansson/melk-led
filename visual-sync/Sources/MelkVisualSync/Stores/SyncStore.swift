@@ -310,6 +310,14 @@ final class SyncStore {
         }
     }
 
+    func powerOffAndWait() async throws {
+        guard !stoppingAPI else { throw SyncError.message("The LED API is stopping.") }
+        turnOffAllLights()
+        await powerOffTask?.value
+        try Task.checkCancellation()
+        if let errorMessage { throw SyncError.message(errorMessage) }
+    }
+
     func stopAPI(using launch: @escaping () -> Bool) {
         guard !stoppingAPI, !poweringOff, !loadingDevices, !loadingSources else { return }
         stoppingAPI = true

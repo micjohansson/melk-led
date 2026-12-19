@@ -123,6 +123,37 @@ def test_stop_preempts_and_stale_ack_is_rejected(client, profile):
     assert client.post("/sync/bridge/poll", json={"session": token}).json()["command"]["id"] == stop["id"]
 
 
+def test_lights_off_preempts_start_and_retains_control_session(client, profile):
+    saved = client.post('/sync/profiles', json=profile).json()
+    token = register(client)
+    start = client.post('/sync/start', json={'profile_id': saved['id']}).json()
+    off = client.post('/sync/lights-off')
+    assert off.status_code == 202
+    assert client.get('/sync/commands/' + start['id']).json()['state'] == 'superseded'
+    assert client.post('/sync/bridge/poll', json={'session': token}).json()['command']['action'] == 'lights_off'
+    command_id = off.json()['id']
+    assert client.post('/sync/bridge/ack/' + command_id, json={'session': token, 'state': 'completed'}).status_code == 200
+    assert client.get('/sync/status').json()['available'] is True
+    assert client.post('/sync/start', json={'profile_id': saved['id']}).status_code == 202
+
+
+def test_lights_off_requires_companion_and_allows_slow_ble_completion():
+    clock = [0.0]
+    broker = SyncBroker(clock=lambda: clock[0])
+    with pytest.raises(HTTPException) as error:
+        broker.issue('lights_off')
+    assert error.value.status_code == 503
+    token = broker.register()['session']
+    command = broker.issue('lights_off')
+    for value in range(5, 180, 5):
+        clock[0] = value
+        broker.poll(Poll(session=token))
+    assert broker.pending['id'] == command['id']
+    clock[0] = 181
+    broker.poll(Poll(session=token))
+    assert broker.history[command['id']]['state'] == 'expired'
+
+
 @pytest.mark.parametrize("body", [{}, {"brightness": None}, {"source": "other"}, {"brightness": -1}, {"brightness": 20.5}])
 def test_live_patch_rejects_empty_or_unsupported_fields(client, body):
     assert client.patch("/sync/settings", json=body).status_code == 422
