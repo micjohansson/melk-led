@@ -191,12 +191,16 @@ Report stopped only after connection refusal; HTTP error responses and timeouts
 do not prove shutdown. Lights retain their last state. Block new starts and Off
 while service shutdown is pending; restarting the API never resumes sync itself.
 
-Turn all lights off cancels profile work and disables this bridge session so
+The UI's Turn all lights off cancels profile work and disables this bridge session so
 queued remote starts cannot relight devices. Await the stopped run (including
 its submitted HTTP write) before sending Off. Preserve the unstructured write
 transport's settlement before cancellation completes; never send follow-up
 frames after Stop. Off expands all configured aliases, deduplicates addresses,
 attempts reachable devices even after a failure, and reports partial failures.
+The explicitly opted-in `/sync/lights-off` command uses the same stop/drain/off
+operation but retains its session for a later deliberate Stream Deck Start.
+It supersedes pending profile work and acknowledges after Off completes;
+clients must never fall back to raw Off while sync could still be running.
 
 One selected source, two regions assigned to devices/groups, at most one sequential
 frame/pair in progress. Stop/cancellation checks guard every frame/request;
