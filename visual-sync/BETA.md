@@ -18,15 +18,17 @@ Updates back up the previous installed app under
 are preserved. The ZIP contains only the signed companion and this guide;
 it does not include Python, personal profiles, signing keys or local paths.
 
-The installer writes local Start LED API.command and Stop LED API.command files
-in Application Support pointing to this checkout. Reinstall after moving it. Changing the
+The installer writes local Start LED API.app and Stop LED API.app helpers
+in Application Support pointing to this checkout, plus legacy .command files
+for console troubleshooting. Reinstall after moving it. Changing the
 certificate or bundle identifier may require granting Screen Recording again.
 
 ## Everyday use
 
 1. Open Melk Visual Sync from ~/Applications or Spotlight.
-2. Click Start LED API if needed. This opens the existing API launcher in
-   Terminal; Bluetooth permission belongs to that launch path. Click Check API
+2. Click Start LED API if needed. This launches the API in the background
+   through the existing framework Python.app, without opening Terminal or a
+   browser. Logs are in ~/Library/Logs/MelkLED/start.log. Click Check API
    after the server starts. API control remains an explicit per-session opt-in.
    API docs opens http://127.0.0.1:8765/docs in your default browser.
 3. Refresh capture sources when ready, grant Screen Recording if requested,
@@ -37,7 +39,7 @@ certificate or bundle identifier may require granting Screen Recording again.
    settle, then powers off every configured physical controller once. Other
    independent API clients can still issue commands afterward.
 5. Stop LED API stops sync and disables sync API control, waits for a submitted
-   light request, then opens the checkout's Stop launcher in Terminal. The app
+   light request, then opens the checkout's background Stop helper. The app
    reports API stopped only after confirming the endpoint is unreachable. It
    leaves the lights at their last state; use Turn all lights off before
    stopping the API if you want them dark. Other API clients lose light control

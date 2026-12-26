@@ -38,7 +38,7 @@ The configured **MELK Lights** profile uses these keys (positions count from 1):
 | 1, 3 | Lights Off | Open → `Lights Off.app` |
 | 1, 5 | Sync Status | Open → `Sync Status.app` |
 | 2, 1 | Open MELK | Open → `~/Applications/Melk Visual Sync.app` |
-| 2, 2 | Start API | Open → `~/Library/Application Support/MelkLED/Start LED API.command` |
+| 2, 2 | Start API | Open → `~/Library/Application Support/MelkLED/Start LED API.app` |
 | 2, 3 | API Docs | Website → `http://127.0.0.1:8765/docs` |
 | 4, 9 | Home | Switch Profile → Home, page 1 |
 

@@ -56,8 +56,9 @@ Drag the three generated apps to Applications, then find them with Spotlight
 or add them to the Dock:
 
 - **Start LED API** quits MelkLED to release Bluetooth connections, starts
-  the localhost API, and shows live logs in Terminal. If a melk-led API is
-  already running, it opens its documentation instead of starting another.
+  the localhost API in the background without opening Terminal or a browser.
+  If a melk-led API is already running, it reuses it without starting another.
+  Startup failures show a dialog; detailed logs remain on disk.
 - **Stop LED API** requests shutdown of bundled API processes started from
   this checkout. It does not stop servers from another checkout.
 - **Scan LED Controllers** quits MelkLED and shows a fresh controller scan.
@@ -68,8 +69,10 @@ They use the checkout's `.venv` and framework `Python.app`; complete the
 [Bluetooth setup](#macos-how-to-run-ble-commands) before controlling hardware.
 They do not patch Python or change permissions automatically. Keep the
 checkout in place after building; if you move it, rebuild the launchers.
-To rebuild, first remove the old generated apps from `dist/LED Launchers`.
+To rebuild matching generated apps safely, add `--replace` to the build command.
 Logs are refreshed per run under `~/Library/Logs/MelkLED/`.
+Direct `scripts/macos-launchers.py start` retains console output and a live log
+tail for troubleshooting; add `--background` to use the same quiet path as the apps.
 
 The same actions can be run directly:
 

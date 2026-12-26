@@ -185,8 +185,12 @@ superseded profile-loading tasks. No second HTTP listening port or BLE owner.
   notarized. Installer backs up a previous matching app and rejects foreign IDs.
 
 Stop LED API disables the bridge, cancels profile work and drains the current
-run before invoking the locally generated Stop launcher. The helper only kills
-API processes from its configured checkout, never arbitrary port listeners.
+run before invoking the locally generated background Stop app. The companion
+and Stream Deck use generated .app helpers, never Terminal .command launchers;
+start uses LaunchServices' framework Python.app without a waiting shell or
+log tail. Keep console launchers for troubleshooting and logs on disk.
+The helper only kills API processes from its configured checkout, never
+arbitrary port listeners.
 Report stopped only after connection refusal; HTTP error responses and timeouts
 do not prove shutdown. Lights retain their last state. Block new starts and Off
 while service shutdown is pending; restarting the API never resumes sync itself.

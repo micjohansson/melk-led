@@ -36,6 +36,7 @@ def write_local_launcher(support, checkout):
     helper = checkout / "scripts/macos-launchers.py"
     if not python.is_file() or not helper.is_file():
         raise RuntimeError("The local checkout needs .venv and its LED API launcher before installation.")
+    run(python, helper, "build", "--output", support, "--api-only", "--replace")
     for action, title in [("start", "Start"), ("stop", "Stop")]:
         script = ("#!/bin/bash\nset -e\n"
                   "export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin\nexec "

@@ -40,6 +40,13 @@ final class ServiceShutdownTests: XCTestCase {
                 wait: { time += 3 }, clock: { time })
             XCTFail("A responding server has not stopped")
         } catch { XCTAssertTrue(error.localizedDescription.contains("Could not confirm")) }
-        XCTAssertGreaterThanOrEqual(time, 5)
+        XCTAssertGreaterThanOrEqual(time, 15)
+    }
+
+    func testColdLauncherCanTakeLongerThanFiveSeconds() async throws {
+        var time = 0.0
+        try await ServiceShutdown.stop(settle: {}, launch: { true }, confirmedStopped: { time >= 8 },
+            wait: { time += 1 }, clock: { time })
+        XCTAssertEqual(time, 8)
     }
 }

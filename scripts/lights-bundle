@@ -44,6 +44,11 @@ done
 # -W waits for the app to exit so the log is complete before we print it.
 # A fresh instance avoids handing arguments to another running Python app.
 status=0
+if [[ "${MELK_BACKGROUND:-0}" == 1 ]]; then
+    # LaunchServices owns the API lifetime; no Terminal or waiting shell is needed.
+    open -n --stdout "$LOG" --stderr "$LOG" "$APP" --args "$BOOT" "$VENV_SITE" "${ARGS[@]}"
+    exit $?
+fi
 open -n -W --stdout "$LOG" --stderr "$LOG" "$APP" --args "$BOOT" "$VENV_SITE" "${ARGS[@]}" || status=$?
 echo "----- output ($LOG) -----"
 cat "$LOG"

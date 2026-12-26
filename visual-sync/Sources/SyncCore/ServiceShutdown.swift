@@ -14,8 +14,9 @@ public enum ServiceShutdown {
         await settle()
         try Task.checkCancellation()
         guard launch() else { throw SyncError.message("Could not open Stop LED API. Reinstall the beta to repair its local launcher.") }
-        let deadline = clock() + 5
-        for _ in 0..<20 {
+        // LaunchServices may take several seconds to cold-launch the helper.
+        let deadline = clock() + 15
+        for _ in 0..<60 {
             try Task.checkCancellation()
             do {
                 let stopped = try await confirmedStopped()
