@@ -29,7 +29,7 @@ certificate or bundle identifier may require granting Screen Recording again.
 2. Click Start LED API if needed. This launches the API in the background
    through the existing framework Python.app, without opening Terminal or a
    browser. Logs are in ~/Library/Logs/MelkLED/start.log. Click Check API
-   after the server starts. API control remains an explicit per-session opt-in.
+   after the server starts. API control defaults to an explicit per-session opt-in.
    API docs opens http://127.0.0.1:8765/docs in your default browser.
 3. Refresh capture sources when ready, grant Screen Recording if requested,
    then load or start a saved profile. Nothing captures automatically at launch.
@@ -89,3 +89,12 @@ This beta sends commands through localhost and keeps screenshots in memory.
 The local API has no user authentication; keep it bound to localhost. There is
 no direct NDI reception, alert override/resume, music sync, automatic API/BLE
 reconnection, or automatic updater in this release.
+
+## Stream Deck startup
+
+Optionally enable **Remember API control approval** once in the companion.
+Local apps can then start saved capture profiles whenever the companion is running.
+Deck **Setup** starts the local API, opens the companion and restores that approval.
+It does not start capture. Choose a saved-profile key to begin; press Stop before
+choosing another profile. Revoking remembered approval disables the bridge.
+Screen Recording permission remains controlled by macOS.

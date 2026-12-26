@@ -14,7 +14,7 @@ struct MelkVisualSyncApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Melk Visual Sync", id: "main") {
+        Window("Melk Visual Sync", id: "main") {
             ContentView(store: store, automation: automation)
         }
         .defaultSize(width: 850, height: 740)

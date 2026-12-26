@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Observation
 import SyncCore
 
@@ -11,6 +12,7 @@ final class SyncAutomation {
     private(set) var profileMessage = "Connect to the updated API to load profiles."
     private(set) var bridgeMessage = "API control is off."
     private(set) var controlEnabled = false
+    private(set) var rememberControl = false
     private(set) var working = false
     @ObservationIgnored let store: SyncStore
     @ObservationIgnored private let client = AutomationClient()
@@ -20,8 +22,59 @@ final class SyncAutomation {
     @ObservationIgnored private var remoteCommand: String?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var controlGeneration = UUID()
+    @ObservationIgnored private let consent = ControlConsent()
+    @ObservationIgnored private var setupTask: Task<Void, Never>?
+    @ObservationIgnored private var setupGeneration = UUID()
+    @ObservationIgnored private var automaticRestoreSuspended = false
 
-    init(store: SyncStore) { self.store = store }
+    init(store: SyncStore) {
+        self.store = store
+        rememberControl = consent.remembered
+    }
+
+    func setRememberControl(_ enabled: Bool) {
+        consent.remembered = enabled
+        rememberControl = enabled
+        if enabled { restoreRememberedControl(explicit: true) }
+        else { disableControl() }
+    }
+
+    func handleSetupURL(_ url: URL) {
+        if ControlConsent.isStopAPI(url) {
+            let launcher = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/MelkLED/Stop LED API.app")
+            guard FileManager.default.fileExists(atPath: launcher.path) else {
+                bridgeMessage = "Reinstall the beta to repair the local Stop API launcher."
+                return
+            }
+            stopAPI { NSWorkspace.shared.open(launcher) }
+            return
+        }
+        guard consent.permitsSetup(url) else {
+            bridgeMessage = "Setup cannot grant API access. Enable Remember API control approval in this app first."
+            return
+        }
+        restoreRememberedControl(explicit: true)
+    }
+
+    func restoreRememberedControl(explicit: Bool = false) {
+        guard (!automaticRestoreSuspended || explicit), rememberControl, !controlEnabled,
+              setupTask == nil, !store.stoppingAPI, !store.poweringOff else { return }
+        automaticRestoreSuspended = false
+        let id = UUID()
+        setupGeneration = id
+        setupTask = Task { [weak self] in
+            guard let self else { return }
+            defer { if self.setupGeneration == id { self.setupTask = nil } }
+            if self.store.sources.isEmpty { await self.store.refreshSources() }
+            guard !Task.isCancelled, self.setupGeneration == id, self.rememberControl else { return }
+            guard !self.store.sources.isEmpty else {
+                self.bridgeMessage = "Remembered control could not list capture sources. Check Screen Recording access and Refresh sources."
+                return
+            }
+            self.setControl(true)
+        }
+    }
 
     var canStop: Bool { !store.stopping && !store.poweringOff && !store.stoppingAPI && (store.running || working) }
 
@@ -115,7 +168,8 @@ final class SyncAutomation {
         bridgeMessage = "Connecting API control…"
         pollTask = Task { [weak self] in
             guard let self else { return }
-            do {
+            repeat {
+              do {
                 let token = try await self.client.register()
                 guard self.controlGeneration == controlId, !Task.isCancelled else {
                     Task { try? await self.client.disconnect(session: token) }
@@ -132,9 +186,18 @@ final class SyncAutomation {
                     else if self.remoteCommand != nil { self.stopRemoteWork() }
                     try await Task.sleep(for: .milliseconds(500))
                 }
-            } catch {
-                if !Task.isCancelled, self.controlGeneration == controlId { self.bridgeMessage = "API control disconnected: \(error.localizedDescription). Enable it again after reconnecting." }
-            }
+              } catch {
+                guard !Task.isCancelled, self.controlGeneration == controlId else { break }
+                self.session = nil
+                self.stopRemoteWork()
+                if !self.rememberControl {
+                    self.bridgeMessage = "API control disconnected: \(error.localizedDescription). Enable it again after reconnecting."
+                    break
+                }
+                self.bridgeMessage = "Waiting for LED API; remembered approval allows reconnecting. \(error.localizedDescription)"
+                do { try await Task.sleep(for: .seconds(1)) } catch { break }
+              }
+            } while !Task.isCancelled && self.controlGeneration == controlId && self.rememberControl
             if self.controlGeneration == controlId {
                 self.controlEnabled = false
                 self.session = nil
@@ -151,6 +214,9 @@ final class SyncAutomation {
     }
 
     func disableControl() {
+        automaticRestoreSuspended = true
+        setupGeneration = UUID()
+        setupTask?.cancel(); setupTask = nil
         controlGeneration = UUID()
         controlEnabled = false
         pollTask?.cancel(); pollTask = nil

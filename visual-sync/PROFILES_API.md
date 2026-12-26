@@ -32,7 +32,8 @@ must be unique ignoring case; at most 100 profiles are supported.
 
 First refresh sources in the companion and grant Screen Recording access.
 Then enable **Allow sync API control for this session**. Keep the companion
-open; this opt-in is not persisted across launches. Local API clients can
+open. Approval is session-only by default. Optionally enable **Remember API control
+approval** to persist explicit approval on this Mac. Local API clients can
 read source/window names and start saved capture profiles, including light
 output if saved that way. Like the existing light endpoints, this localhost
 API has no user authentication: do not expose it publicly.
@@ -45,7 +46,12 @@ Only one capture-app session is supported. The session token prevents stale
 instances from acknowledging new commands; it is not an authentication system
 against other local processes. Run one API worker/process.
 
-If either process restarts or the bridge disconnects, enable API control again.
+With remembered approval, the companion refreshes sources and enables control on launch,
+and reconnects after API outages without starting a profile. The Deck Setup helper
+starts the API and opens `melkvisualsync://setup`; that URL only restores previously
+remembered approval and cannot grant it or start capture. Turning the remembered setting
+off revokes it and disables current control. Without remembered approval, enable API
+control again after a restart or disconnection.
 Disabling API control cancels pending remote profile loading, but a local sync
 run may continue. API control being unavailable does not imply the app or
 lights are off. API control never grants screen permission or launches the app.
@@ -99,8 +105,9 @@ user-stopped capture, unrecognised capture errors and API/BLE failures stop the 
 
 The native beta's **Turn all lights off** action disables the bridge session,
 cancels profile loading, stops/drains sync's submitted request and sends Off to
-each configured physical controller once. Re-enable API control explicitly
-afterward. Other light clients remain independent and may issue later commands.
+each configured physical controller once. The current session stays disabled afterward.
+Enable it explicitly, or use Deck Setup if you previously remembered approval. Other
+light clients remain independent and may issue later commands.
 
 The API's **POST `/sync/lights-off`** uses the same stop/drain/off operation,
 but retains the explicitly enabled bridge session for subsequent deliberate
@@ -112,7 +119,7 @@ commands while capture could still be running. See [Stream Deck setup](../stream
 The beta's **Stop LED API** button stops/drains sync and disables this bridge
 session before invoking the local checkout-scoped stop launcher. Lights retain
 their last state. All API clients lose access while the server is stopped;
-restart the API and explicitly enable control again when needed. The app checks
+restart the API and enable control again when needed, or use Deck Setup with remembered approval. The app checks
 that the endpoint is unreachable before reporting shutdown; HTTP errors or
 timeouts alone are not treated as a successful stop.
 

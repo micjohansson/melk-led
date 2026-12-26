@@ -170,8 +170,15 @@ memory; send colour/brightness commands and automation metadata only to localhos
 Profiles/automation additionally exchange local source metadata, settings and
 status (never image data) through the Python `/sync` router. Profile JSON is
 owned by the API; use atomic writes and preserve unreadable files. The app's
-control bridge is opt-in per session, polls commands, and must cancel stale or
+control bridge is opt-in per session by default, polls commands, and must cancel stale or
 superseded profile-loading tasks. No second HTTP listening port or BLE owner.
+Remember API control approval is a separate explicit, off-by-default local preference.
+It permits source refresh/control registration on launch and reconnect after API
+outages, never automatic capture. Revocation disables current control. The exact
+melkvisualsync://setup URL only restores already-remembered approval; reject
+arguments. The exact melkvisualsync://stop-api route invokes native stop/drain
+and the scoped shutdown launcher, never direct shutdown during sync. UI Off and Stop API still disable the current
+session and cancel setup/reconnect tasks; deliberate Setup may restore consent.
 
 - `Sources/SyncCore/`: sRGB sampling, smoothing, mapping validation, HTTP API.
 - `Sources/MelkVisualSync/`: capture, observable run state, native views/app.

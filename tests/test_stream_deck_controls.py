@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import pytest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('deck_controls', Path(__file__).parents[1] / 'scripts/stream-deck-controls.py')
 deck = importlib.util.module_from_spec(spec)
@@ -75,3 +76,51 @@ def test_superseded_start_is_a_quiet_cancellation():
             if path == '/sync/start': return {'id': 'command'}
             return {'state': 'superseded'}
     assert 'replaced' in deck.control(API(), 'start', 'Movie')
+
+
+def test_live_preset_uses_patch_without_modifying_saved_profile():
+    calls = []
+    class API:
+        def request(self, path, body=None, **kwargs):
+            calls.append((path, body, kwargs))
+            if path == '/sync/settings': return {'id': 'command'}
+            return {'state': 'completed'}
+    assert 'saved profiles are unchanged' in deck.control(API(), 'settings', preset='dimming-on')
+    assert calls == [('/sync/settings', {'follow_brightness': True}, {'method': 'PATCH'}),
+                     ('/sync/commands/command', None, {})]
+
+
+def test_refresh_only_uses_coordinated_source_endpoint():
+    calls = []
+    class API:
+        def request(self, path, body=None):
+            calls.append(path)
+            return {'id': 'command'} if path == '/sync/refresh-sources' else {'state': 'completed'}
+    assert 'refreshed' in deck.control(API(), 'refresh')
+    assert calls == ['/sync/refresh-sources', '/sync/commands/command']
+
+
+def test_unknown_preset_is_rejected_before_any_request():
+    class API:
+        def request(self, *args, **kwargs):
+            pytest.fail('Invalid preset must not send anything')
+    with pytest.raises(deck.ControlError, match='supported'):
+        deck.control(API(), 'settings', preset='invalid')
+
+
+def test_stop_api_requests_native_drain_and_requires_connection_refusal():
+    clock = Clock()
+    with patch.object(deck.Path, 'is_dir', return_value=True), patch.object(deck.subprocess, 'run') as run, \
+         patch.object(deck.socket, 'create_connection', side_effect=[TimeoutError(), ConnectionRefusedError()]):
+        assert 'stopped' in deck.stop_service(clock=clock, sleep=clock.sleep)
+    assert run.call_args.args[0][-1] == 'melkvisualsync://stop-api'
+    assert clock.now > 0  # The timeout alone did not report stopped.
+
+
+def test_stop_api_does_not_kill_a_server_after_confirmation_timeout():
+    clock = Clock()
+    with patch.object(deck.Path, 'is_dir', return_value=True), patch.object(deck.subprocess, 'run') as run, \
+         patch.object(deck.socket, 'create_connection', side_effect=TimeoutError()):
+        with pytest.raises(deck.ControlError, match='no direct shutdown fallback'):
+            deck.stop_service(clock=clock, sleep=clock.sleep)
+    assert run.call_count == 1

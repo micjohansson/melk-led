@@ -107,7 +107,9 @@ struct ContentView: View {
         .padding(22)
         .frame(minWidth: 780, minHeight: 680)
         .onDisappear { automation.disableControl(); automation.stop() }
-        .task { await store.refreshDevices() }
+        .task { await store.refreshDevices(); automation.restoreRememberedControl() }
+        .onOpenURL { automation.handleSetupURL($0) }
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
     }
 
     private func targetMenu(_ title: String, selection: Binding<Set<LightTarget>>) -> some View {

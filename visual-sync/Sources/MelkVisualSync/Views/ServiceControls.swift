@@ -62,5 +62,6 @@ struct ServiceControls: View {
         launchMessage = NSWorkspace.shared.open(launcher)
             ? "Starting API in the background. Click Check API once it is ready. Logs: ~/Library/Logs/MelkLED/start.log"
             : "Could not open the API launcher. Reinstall the beta to repair it."
+        automation.restoreRememberedControl(explicit: true)
     }
 }

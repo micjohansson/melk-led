@@ -50,6 +50,10 @@ BIN_DIR="$(/usr/bin/swift build --package-path "$PACKAGE" --scratch-path "$SCRAT
 <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
 <key>CFBundleName</key><string>Melk Visual Sync</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleURLTypes</key><array><dict>
+<key>CFBundleURLName</key><string>local.melkled.visualsync.setup</string>
+<key>CFBundleURLSchemes</key><array><string>melkvisualsync</string></array>
+</dict></array>
 <key>CFBundleShortVersionString</key><string>$MELK_VERSION</string>
 <key>CFBundleVersion</key><string>$MELK_BUILD_NUMBER</string>
 <key>MelkReleaseLabel</key><string>Beta $MELK_BETA_NUMBER</string>
