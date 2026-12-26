@@ -169,6 +169,7 @@ final class SyncAutomation {
             Task { try? await client.acknowledge(session: token, command: command.id, error: nil) }
             return
         }
+        if command.action == "lights_off" { stop() }
         guard !working else {
             Task { try? await client.acknowledge(session: token, command: command.id, error: "The app is busy with another operation") }
             return
@@ -177,6 +178,10 @@ final class SyncAutomation {
             var failure: String?
             do {
                 switch command.action {
+                case "lights_off":
+                    // Keep this explicitly opted-in API session usable for the
+                    // next deliberate Stream Deck Start. UI Off still disables it.
+                    try await self.store.powerOffAndWait()
                 case "start":
                     guard let profile = command.profile else { throw SyncError.message("Missing profile") }
                     try await self.store.applyProfile(profile)

@@ -39,7 +39,8 @@ API has no user authentication: do not expose it publicly.
 
 The app polls for commands and publishes status every 0.5 seconds. Its session
 expires after eight seconds without a heartbeat. Commands expire after 20
-seconds without acknowledgement; no old commands are replayed on reconnect.
+seconds without acknowledgement (180 seconds for Lights Off, which waits for
+controller writes); no old commands are replayed on reconnect.
 Only one capture-app session is supported. The session token prevents stale
 instances from acknowledging new commands; it is not an authentication system
 against other local processes. Run one API worker/process.
@@ -63,13 +64,14 @@ lights are off. API control never grants screen permission or launches the app.
 | GET | `/sync/status` | Availability, app state, and pending command ID |
 | POST | `/sync/start` | Start the saved profile; body `{"profile_id":"…"}` |
 | POST | `/sync/stop` | Stop capture/updates; leaves last light state |
+| POST | `/sync/lights-off` | Stop/drain sync, then turn all configured lights off |
 | PATCH | `/sync/settings` | Change live brightness/dimming/smoothing/crop |
 | GET | `/sync/commands/{id}` | Check completion/failure of an accepted command |
 
 Interactive API docs are at `/docs`. Profile CRUD works while the companion
 is closed. Control endpoints return 503 if no opted-in companion is connected.
 Start while the app is busy or submitting a second pending command returns
-409. Stop can supersede a pending command. Editing/deleting an active or
+409. Stop and Lights Off can supersede a pending command. Editing/deleting an active or
 pending-start profile returns 409. Invalid fields/ranges return 422.
 
 Control endpoints return **202** with a command `id`, not proof that capture
@@ -99,6 +101,13 @@ The native beta's **Turn all lights off** action disables the bridge session,
 cancels profile loading, stops/drains sync's submitted request and sends Off to
 each configured physical controller once. Re-enable API control explicitly
 afterward. Other light clients remain independent and may issue later commands.
+
+The API's **POST `/sync/lights-off`** uses the same stop/drain/off operation,
+but retains the explicitly enabled bridge session for subsequent deliberate
+Stream Deck Starts. It supersedes pending profile work and acknowledges only
+after the Off operation finishes, reporting partial controller failures.
+An unavailable bridge returns 503; clients must not fall back to raw light
+commands while capture could still be running. See [Stream Deck setup](../stream-deck/README.md).
 
 The beta's **Stop LED API** button stops/drains sync and disables this bridge
 session before invoking the local checkout-scoped stop launcher. Lights retain

@@ -72,6 +72,12 @@ async def stop(request: Request):
     return services(request)[1].issue("stop")
 
 
+@router.post("/lights-off", status_code=202)
+async def lights_off(request: Request):
+    """Drain native sync and power off, retaining the opted-in control session."""
+    return services(request)[1].issue("lights_off")
+
+
 @router.patch("/settings", status_code=202)
 async def settings(body: SettingsPatch, request: Request):
     return services(request)[1].issue("settings", settings=body.model_dump(exclude_none=True))
