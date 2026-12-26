@@ -67,6 +67,11 @@ async def start(body: StartBody, request: Request):
     return broker.issue("start", profile=store.get(body.profile_id).model_dump(mode="json"))
 
 
+@router.post("/save-current", status_code=202)
+async def save_current(request: Request):
+    return services(request)[1].issue("save_current")
+
+
 @router.post("/load", status_code=202)
 async def load_profile(body: StartBody, request: Request):
     store, broker = services(request)

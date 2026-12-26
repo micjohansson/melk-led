@@ -24,6 +24,441 @@
   },
   "Actions": [
     {
+      "UUID": "com.melkled.controls.slot1",
+      "Name": "Profile slot 1",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot2",
+      "Name": "Profile slot 2",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot3",
+      "Name": "Profile slot 3",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot4",
+      "Name": "Profile slot 4",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot5",
+      "Name": "Profile slot 5",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot6",
+      "Name": "Profile slot 6",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot7",
+      "Name": "Profile slot 7",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot8",
+      "Name": "Profile slot 8",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot9",
+      "Name": "Profile slot 9",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot10",
+      "Name": "Profile slot 10",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot11",
+      "Name": "Profile slot 11",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot12",
+      "Name": "Profile slot 12",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot13",
+      "Name": "Profile slot 13",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot14",
+      "Name": "Profile slot 14",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot15",
+      "Name": "Profile slot 15",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot16",
+      "Name": "Profile slot 16",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot17",
+      "Name": "Profile slot 17",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot18",
+      "Name": "Profile slot 18",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot19",
+      "Name": "Profile slot 19",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot20",
+      "Name": "Profile slot 20",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot21",
+      "Name": "Profile slot 21",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot22",
+      "Name": "Profile slot 22",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot23",
+      "Name": "Profile slot 23",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.slot24",
+      "Name": "Profile slot 24",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.prev",
+      "Name": "Previous profiles",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.next",
+      "Name": "Next profiles",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.reload",
+      "Name": "Refresh profiles",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.save",
+      "Name": "Save new profile",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.melkled.controls.current",
+      "Name": "Loaded profile",
+      "Icon": "imgs/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "UUID": "com.melkled.controls.connect",
       "Name": "Connect app and API",
       "Icon": "imgs/action",

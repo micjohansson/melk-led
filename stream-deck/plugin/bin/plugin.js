@@ -8,6 +8,7 @@ import {keyView,dialView,dialDefinitions,colors,effects} from './view.mjs';
 
 const run=promisify(execFile), support=path.join(os.homedir(),'Library/Application Support/MelkLED');
 const contexts=new Map(), cache=new Map(), api=new API();
+let library=[], lastRead=0, request=0;
 let profiles=[], configuredProfiles=[], saveAllowed=true, saveChain=Promise.resolve(), pollBusy=false;
 let manualDesired=null, manualTimer, syncTicks=new Map(), tickTimer;
 const log=message=>fs.appendFile(path.join(support,'stream-deck-plugin.log'),`${new Date().toISOString()} ${String(message).slice(0,500)}\n`).catch(()=>{});
@@ -49,11 +50,23 @@ function render(){
     send(item.dial?'setFeedback':'setImage',context,payload);
   }
 }
+async function refreshLibrary(){
+  const ticket=++request;
+  lastRead=Date.now();
+  const all=await api.call('/sync/profiles');
+  if(ticket!==request)return;
+  library=all.slice().reverse();
+  profiles=configuredProfiles.map(p=>all.some(a=>a.id===p.id)?p:null);
+  control.library=library;
+  control.pages=Math.max(1,Math.ceil(library.length/24));
+  control.page=Math.min(control.page||0,control.pages-1);
+  render();
+}
 async function poll(){
   if(pollBusy)return;pollBusy=true;
   try{
     const snapshot=await api.call('/sync/status');control.update(snapshot);
-    if(!profiles.length){const all=await api.call('/sync/profiles');profiles=configuredProfiles.map(p=>{const saved=all.find(a=>a.id===p.id);return saved?{...saved,...p}:null;});render();}
+    if(Date.now()-lastRead>3000 && (!lastRead || [...contexts.values()].some(x=>x.kind==='current'||x.kind==='reload')))await refreshLibrary();
   }catch{control.update({available:false,status:{}});}
   finally{pollBusy=false;}
 }
@@ -71,6 +84,21 @@ async function key(kind,context){
   if(kind==='docs'){await run('/usr/bin/open',['http://127.0.0.1:8765/docs']);return;}
   if(kind==='stopapi')return control.run('Stopping API…',async()=>{await control.stopService();});
   if(pulseBusy())throw new Error('Wait for the current action, or use Stop / All Off.');
+  if(kind==='reload')return refreshLibrary();
+  if(kind==='prev'||kind==='next'){
+    control.page=clamp((control.page||0)+(kind==='next'?1:-1),0,(control.pages||1)-1);
+    render();return;
+  }
+  if(kind.startsWith('slot')){
+    const id=library[(control.page||0)*24+Number(kind.slice(4))-1]?.id;
+    if(id)return control.load(id);
+    return;
+  }
+  if(kind==='save')return control.run('Saving profile',async g=>{
+    await control.command('/sync/save-current',{},g);
+    control.page=0;control.message='Profile saved';await refreshLibrary();
+    control.savedUntil=Date.now()+3000;
+  });
   if(/^profile[123]$/.test(kind)){const p=profiles[Number(kind.at(-1))-1];if(!p?.id)throw new Error('This profile is unavailable.');return control.load(p.id);}
   if(kind==='start')return control.start();
   if(['output','dimming','sampling'].includes(kind))return control.toggle(kind);
@@ -119,6 +147,7 @@ socket.addEventListener('message',event=>{
   let message;try{message=JSON.parse(event.data);}catch{return;}
   const {context,payload={}}=message, kind=message.action?.split('.').at(-1);
   if(message.event==='willAppear'){
+    if(kind==='reload')lastRead=0;
     contexts.set(context,{kind,dial:payload.controller==='Encoder'});cache.delete(context);render();poll();
   }else if(message.event==='willDisappear'){contexts.delete(context);cache.delete(context);}
   else if(message.event==='keyUp'){

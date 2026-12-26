@@ -249,6 +249,20 @@ final class SyncAutomation {
             var failure: String?
             do {
                 switch command.action {
+                case "save_current":
+                    guard !self.store.loadingProfile, !self.store.stopping else {
+                        throw SyncError.message("Wait for the current operation before saving.")
+                    }
+                    let formatter = DateFormatter()
+                    formatter.locale = Locale(identifier: "en_US_POSIX")
+                    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+                    let name = "Deck " + formatter.string(from: Date())
+                    let profile = try self.store.profile(name: name)
+                    let saved = try await self.client.save(profile, creating: true)
+                    self.appliedCommands.apply(id: command.id) {}
+                    try Task.checkCancellation()
+                    await self.refreshProfiles()
+                    self.profileMessage = "Saved " + saved.name
                 case "load":
                     guard let profile = command.profile else { throw SyncError.message("Missing profile") }
                     try await self.store.applyProfile(profile)

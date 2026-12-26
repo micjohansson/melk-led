@@ -4,7 +4,7 @@ The local **MELK Lights** plugin supplies live named dial bars and stateful keys
 It talks only to the existing localhost LED API and uses the visual-sync
 companion for capture control. It never opens a BLE connection or receives
 screen images. Requires Stream Deck 7.1+, its bundled Node 24, macOS 14+, and
-companion beta build 8 or later. This is a local development plugin, not a
+companion beta build 9 or later. This is a local development plugin, not a
 Marketplace release or a standalone light driver.
 
 ## Everyday sync
@@ -12,7 +12,7 @@ Marketplace release or a standalone light driver.
 1. Press **1 Connect**. READY means the API and opted-in companion are connected.
    Setup uses the existing local helper and previously remembered approval.
    Nothing starts capturing merely because you connected.
-2. Press a **2 Load** profile key. Loading stops/drains the previous run, loads
+2. Press **2 Load Profile** and choose a saved profile from the grid. Use **Back Sync** to check output or **3 Start** on the picker to use the saved output. Loading stops/drains the previous run, loads
    that profile and waits for confirmation. NDI needs its OBS source projector
    open. Profile keys highlight the loaded profile.
 3. Check **Send colour**: **TO LIGHTS** sends the sampled colours to the saved
@@ -25,11 +25,21 @@ Marketplace release or a standalone light driver.
 Profile loading restores saved brightness, dimming, sampling, smoothing, crop
 and output values. Live edits do not overwrite the saved profile.
 
+## Profiles
+
+The picker shows 24 profiles at a time, most recently saved first. Previous
+and Next switch batches. The list refreshes automatically or on Refresh.
+**Save As New** copies the companion’s current source, light assignments,
+output and settings into a timestamped profile. Rename it in the companion.
+Saving leaves the original profile and current run alone. Select the copy
+to load it. The green tile indicates the loaded profile.
+
 ## Pages
 
 | Page | Purpose |
 |---|---|
 | Sync | Connect, load a profile, select output, Start/Stop, one Dimming toggle and Sampling toggle |
+| Profiles | Browse, load, refresh or save a new copy |
 | Lights | Power switch, RGB/static colour swatches, brightness, hue and effect-speed dials |
 | Effects | Continuing controller animations and a separate Stop Effect key |
 | One-shots | Amber/blue flashes, a soft pulse and a short rainbow burst, then restoration |

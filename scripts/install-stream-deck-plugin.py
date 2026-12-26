@@ -13,6 +13,8 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 UUID='com.melkled.controls'
 KEYS={
+ **{'slot'+str(i):'Profile slot '+str(i) for i in range(1,25)},
+ 'prev':'Previous profiles','next':'Next profiles','reload':'Refresh profiles','save':'Save new profile','current':'Loaded profile',
  'connect':'Connect app and API','profile1':'Load profile 1','profile2':'Load profile 2','profile3':'Load profile 3',
  'output':'Lights / Preview output','start':'Start selected sync','stop':'Stop updates','off':'All lights off',
  'power':'Light power toggle','dimming':'Dimming toggle','sampling':'Sampling mode toggle','status':'Status',

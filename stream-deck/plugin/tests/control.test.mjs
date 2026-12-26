@@ -101,3 +101,16 @@ test('manual brightness and speed changes preserve an already running effect',as
   await c.manual({...c.look,brightness:40,speed:80});
   assert.deepEqual(api.calls.filter(x=>x.path.startsWith('/lights/')).map(x=>x.path),['/lights/brightness','/lights/effect-speed']);
 });
+
+test('profile grid follows page, selected ID and removal',async()=>{
+  const {keyView}=await import('../bin/view.mjs');
+  const c=new Control({});
+  c.library=Array.from({length:25},(_,id)=>({id:String(id),name:'Look '+id,source:{kind:'display'}}));
+  c.snapshot={available:true,status:{profile_id:'24'}};
+  const image=()=>Buffer.from(keyView('slot1',c).split(',')[1],'base64').toString();
+  assert.match(image(),/Look 0/);
+  c.page=1;
+  assert.match(image(),/Look 24.*LOADED/);
+  c.library.pop();
+  assert.doesNotMatch(image(),/Look 24/);
+});

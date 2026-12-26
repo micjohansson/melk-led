@@ -39,6 +39,17 @@ export function dialView(kind,control) {
 }
 export function keyView(kind,c,profiles=[]) {
   const s=c.snapshot.status||{},ready=c.snapshot.available,gray='#334155';
+  const page=c.page||0,pages=c.pages||1;
+  if(kind==='save')return tile(['SAVE',Date.now()<c.savedUntil?'SAVED ✓':'AS NEW'],ready?'#047857':gray,'CURRENT SETUP');
+  if(kind==='reload')return tile(['REFRESH',String(c.library?.length||0)+' SAVED'],'#0369a1');
+  if(kind==='prev'||kind==='next')return tile([kind==='prev'?'‹ PREVIOUS':'NEXT ›',String(page+1)+' / '+pages],(kind==='prev'?page>0:page+1<pages)?'#075985':gray);
+  if(kind==='current'||kind.startsWith('slot')){
+    const current=kind==='current';
+    const p=current?c.library?.find(x=>x.id===s.profile_id):c.library?.[page*24+Number(kind.slice(4))-1];
+    if(!p)return current?tile(['NO','PROFILE'],gray):tile([],'#101722');
+    const lines=p.name.startsWith('Deck ')?p.name.split(' ').slice(1):p.name.match(/.{1,10}/gu)?.slice(0,3)||[];
+    return tile(lines,p.id===s.profile_id?'#047857':'#075985',p.id===s.profile_id?'LOADED':p.source.kind.toUpperCase());
+  }
   if(kind==='connect')return tile(['1 CONNECT',ready?'READY':'APP + API'],ready?'#047857':gray);
   if(/^profile[123]$/.test(kind)){
     const p=profiles[Number(kind.at(-1))-1];

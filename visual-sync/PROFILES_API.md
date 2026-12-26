@@ -220,3 +220,5 @@ commands use applied-command IDs so a lost acknowledgement cannot toggle twice
 or restart a stopped run. Manual light controls coordinate through the same
 bridge before using the existing light endpoints; no second listener or BLE
 owner is introduced. See the Stream Deck guide for effect restoration rules.
+
+Build 9 adds `POST /sync/save-current` to create a timestamped profile from the companion’s live configuration. Check the returned command ID for completion. Saving leaves capture and the loaded profile unchanged.

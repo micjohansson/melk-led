@@ -150,7 +150,7 @@ class SyncBroker:
             self.finish_pending("superseded", "Replaced by " + ("Lights Off" if action == "lights_off" else "Stop"))
         if action in ("start", "load", "start_current", "toggle_output") and any(self.status.get(key) for key in ("running", "stopping", "loading")):
             raise HTTPException(409, "Stop the current run before starting a profile")
-        if action != "adjust_settings":
+        if action not in ("adjust_settings", "save_current"):
             self.adjustments.clear()
         command = {"id": str(uuid4()), "action": action, "state": "pending", "created": self.clock(), **payload}
         self.pending = command
