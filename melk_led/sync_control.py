@@ -92,6 +92,7 @@ class SyncBroker:
         self.sources = []
         self.pending = None
         self.history = {}
+        self.adjustments = []
 
     def expire(self):
         if self.session and self.clock() - self.seen > 8:
@@ -102,6 +103,8 @@ class SyncBroker:
                 self.finish_pending("expired", f"Command was not acknowledged within {timeout} seconds")
 
     def finish_pending(self, state, error=None):
+        if state != "completed":
+            self.adjustments.clear()
         if self.pending:
             self.pending.update(state=state, error=error)
             self.pending = None
@@ -111,6 +114,7 @@ class SyncBroker:
         self.session = None
         self.status = {}
         self.sources = []
+        self.adjustments.clear()
 
     def register(self):
         self.expire()
@@ -129,8 +133,11 @@ class SyncBroker:
         self.seen = self.clock()
         self.status, self.sources = body.status, body.sources
         self.expire()
+        if not self.pending and self.adjustments:
+            batch, self.adjustments = self.adjustments, []
+            self.issue("adjust_settings", adjustments=batch)
         if self.pending:
-            return {"command": {k: v for k, v in self.pending.items() if k in ("id", "action", "profile", "settings")}}
+            return {"command": {k: v for k, v in self.pending.items() if k in ("id", "action", "profile", "settings", "adjustments")}}
         return {"command": None}
 
     def issue(self, action, **payload):
@@ -143,12 +150,31 @@ class SyncBroker:
             self.finish_pending("superseded", "Replaced by " + ("Lights Off" if action == "lights_off" else "Stop"))
         if action == "start" and any(self.status.get(key) for key in ("running", "stopping", "loading")):
             raise HTTPException(409, "Stop the current run before starting a profile")
+        if action != "adjust_settings":
+            self.adjustments.clear()
         command = {"id": str(uuid4()), "action": action, "state": "pending", "created": self.clock(), **payload}
         self.pending = command
         self.history[command["id"]] = command
         while len(self.history) > 50:
             del self.history[next(iter(self.history))]
         return command
+
+    def adjust(self, field, steps):
+        self.expire()
+        if not self.session:
+            raise HTTPException(503, "Use Deck Setup to connect the capture app")
+        if self.status.get("stopping") or self.status.get("loading") or (self.pending and self.pending["action"] != "adjust_settings"):
+            raise HTTPException(409, "Wait for the current operation before adjusting dials")
+        if not steps:
+            return {"status": "queued"}
+        if self.adjustments and self.adjustments[-1]["field"] == field and self.adjustments[-1]["steps"] * steps > 0:
+            previous = self.adjustments[-1]
+            previous["steps"] = max(-1000, min(1000, previous["steps"] + steps))
+        elif len(self.adjustments) < 128:
+            self.adjustments.append({"field": field, "steps": steps})
+        else:
+            raise HTTPException(429, "Too many queued dial changes; wait a moment")
+        return {"status": "queued"}
 
     def acknowledge(self, command_id, body):
         self.check(body.session)

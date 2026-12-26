@@ -124,3 +124,21 @@ def test_stop_api_does_not_kill_a_server_after_confirmation_timeout():
         with pytest.raises(deck.ControlError, match='no direct shutdown fallback'):
             deck.stop_service(clock=clock, sleep=clock.sleep)
     assert run.call_count == 1
+
+
+def test_dial_queues_relative_input_without_reading_stale_status_or_starting():
+    calls = []
+    class API:
+        def request(self, path, body=None):
+            calls.append((path, body))
+            return {'status': 'queued'}
+    assert 'queued' in deck.dial(API(), 'adjust', 'brightness', -1)
+    assert calls == [('/sync/adjust', {'field': 'brightness', 'steps': -1})]
+
+
+def test_dial_press_reads_a_value_without_changing_settings():
+    class API:
+        def request(self, path, body=None):
+            assert path == '/sync/status' and body is None
+            return {'available': True, 'status': {'settings': {'saturation': 1.5}}}
+    assert deck.dial(API(), 'value', 'saturation') == 'Saturation: 150%'

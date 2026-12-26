@@ -2,7 +2,7 @@
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from .sync_control import ProfileStore, SyncBroker
-from .sync_models import ProfileInput, Profile, StartBody, SettingsPatch, Poll, Acknowledge, BridgeSession
+from .sync_models import ProfileInput, Profile, StartBody, SettingsPatch, SettingsAdjustment, Poll, Acknowledge, BridgeSession
 
 router = APIRouter(prefix="/sync", tags=["Visual sync"])
 
@@ -86,6 +86,12 @@ async def settings(body: SettingsPatch, request: Request):
 @router.post("/refresh-sources", status_code=202)
 async def refresh_sources(request: Request):
     return services(request)[1].issue("refresh_sources")
+
+
+@router.post("/adjust", status_code=202)
+async def adjust(body: SettingsAdjustment, request: Request):
+    """Queue relative dial input; acceptance is not proof it has been applied."""
+    return services(request)[1].adjust(body.field, body.steps)
 
 
 @router.get("/commands/{command_id}")

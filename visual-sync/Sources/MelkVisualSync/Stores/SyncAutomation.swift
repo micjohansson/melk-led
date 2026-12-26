@@ -26,6 +26,7 @@ final class SyncAutomation {
     @ObservationIgnored private var setupTask: Task<Void, Never>?
     @ObservationIgnored private var setupGeneration = UUID()
     @ObservationIgnored private var automaticRestoreSuspended = false
+    @ObservationIgnored private let appliedDials = AppliedDialCommands()
 
     init(store: SyncStore) {
         self.store = store
@@ -230,6 +231,10 @@ final class SyncAutomation {
 
     private func receive(_ command: BridgeCommand, token: String) {
         if remoteCommand == command.id { return }
+        if command.action == "adjust_settings", appliedDials.contains(command.id) {
+            Task { try? await client.acknowledge(session: token, command: command.id, error: nil) }
+            return
+        }
         if command.action == "stop" {
             stop()
             Task { try? await client.acknowledge(session: token, command: command.id, error: nil) }
@@ -258,6 +263,11 @@ final class SyncAutomation {
                 case "settings":
                     guard let settings = command.settings else { throw SyncError.message("Missing settings") }
                     self.store.applySettings(settings)
+                case "adjust_settings":
+                    guard let adjustments = command.adjustments else { throw SyncError.message("Missing dial adjustments") }
+                    try self.appliedDials.apply(id: command.id) {
+                        try self.store.applyAdjustments(adjustments)
+                    }
                 case "refresh_sources":
                     guard !self.store.busy else { throw SyncError.message("Stop before refreshing sources") }
                     await self.store.refreshSources()

@@ -90,11 +90,42 @@ approval and disconnects current control. OS permissions still require macOS's
 normal approval. UI Lights Off and Stop API disable the current session; a later
 deliberate Setup restores previously remembered approval.
 
-The expanded layout keeps the original keys. Setup is row 1 column 4; Stop API
-is row 2 column 4, other saved profiles occupy row 1 columns 6 onward, and Refresh
-Sources is row 2 column 7. Row 3 holds brightness, dimming and crop; row 4 holds
-sampling, saturation and smoothing. Home remains at the bottom right. Labels
-and backgrounds are static; settings apply live but are not shown on the keys.
+The right-side toolbar is restored from Toolbar Template: Streaming, PC OBS,
+Lights and Home, with Audio beside it. The Audio page retains the template's
+audio controls and has a Workspace key back to the MELK page. The MELK page
+keeps the startup/profile/service buttons and Dimming On/Off, Average and
+Dominant keys; brightness, saturation, smoothing and crop preset keys have
+been replaced by four dials.
+
+## Dials
+
+Use four **Action Trigger** encoder actions, from left to right. Each uses
+System Open children: rotate_left opens `Dial <name> Down.app`, rotate_right
+opens `Dial <name> Up.app`, and press opens `Dial <name> Value.app`.
+
+| Dial | Per clockwise step | Range |
+|---|---|---|
+| Brightness | +5 percentage points | 0–100% |
+| Saturation | +10 percentage points | 0–300% |
+| Smoothing | +5 percentage points | 0–95% |
+| Crop | +1 percentage point per edge | 0–30% |
+
+Counterclockwise decreases; pressing displays the last published live value.
+The built-in adapter shows operation icons rather than a live numeric value. With dimming on,
+brightness sets a ceiling. These values apply live and do not change saved
+profiles; starting a profile restores its saved values.
+
+Relative steps are queued through POST `/sync/adjust` and applied to actual
+native settings, avoiding stale heartbeat read/modify/write races. Fast turns
+are batched while preserving direction reversals at limits. Repeated delivery
+is deduplicated by command ID. Stop, Off and bridge disconnect discard queued
+turns; other profile/settings commands discard unsent dial input. No dial
+command starts capture or directly writes to Bluetooth.
+
+Installed dial helpers use system curl/plutil directly, with no runtime access
+to the checkout required. Turn helpers briefly stay open to handle repeated launch/reopen events,
+then exit. Errors go to `~/Library/Logs/MelkLED/dials.log` to avoid a dialog per
+tick; pressing a dial while control is unavailable gives Setup guidance.
 
 Stop API uses Stop API Safely.app to ask the companion to stop/drain sync before
 launching shutdown. It confirms connection refusal, and never falls back to

@@ -72,6 +72,7 @@ lights are off. API control never grants screen permission or launches the app.
 | POST | `/sync/stop` | Stop capture/updates; leaves last light state |
 | POST | `/sync/lights-off` | Stop/drain sync, then turn all configured lights off |
 | PATCH | `/sync/settings` | Change live brightness/dimming/smoothing/crop |
+| POST | `/sync/adjust` | Queue relative dial input: `{"field":"brightness","steps":1}` |
 | GET | `/sync/commands/{id}` | Check completion/failure of an accepted command |
 
 Interactive API docs are at `/docs`. Profile CRUD works while the companion
@@ -198,3 +199,11 @@ Example create/update body (replace the source with a real returned reference):
 - Bad profile/settings requests and duplicate names should be rejected. Keep
   a backup if deliberately testing a corrupt real profile file; automated
   storage tests use temporary files and never alter personal profiles.
+
+Dial fields are brightness, saturation, smoothing and crop_inset; each request
+accepts -20 to 20 integer steps. Step sizes are 5, 0.1, 0.05 and 0.01 respectively.
+Acceptance returns 202/queued, not confirmation of application. The bridge
+batches input and deduplicates deliveries. Stop/Off/disconnect discard input;
+new profile/settings commands discard unsent turns. Failed/expired batches
+discard later queued turns. The native app clamps values and applies reversals
+in order. Dial traffic cannot start capture.

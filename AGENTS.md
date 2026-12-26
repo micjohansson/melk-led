@@ -299,3 +299,14 @@ timers, or a model-specific scene), capture the official app's writes:
 
 Send any new `7E..EF` frames here and they can be decoded and added to
 `protocol.py`.
+
+## Stream Deck relative dials
+
+POST /sync/adjust accepts field/steps and queues bounded batches; it does not
+read stale heartbeat settings to compute absolute values. Preserve direction
+reversals at range limits. Once delivered, a batch is immutable and deduplicated
+by command ID; later turns wait for the next batch. Stop/Off/disconnect and
+failed/expired commands discard queued input. Native settings clamp every
+relative change and never start capture. Turn helpers handle reopen events
+and briefly stay open; value helpers are read-only. Keep the standard right
+toolbar and Audio page when editing MELK controls.

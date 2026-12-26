@@ -33,6 +33,47 @@ def register(client):
     return result.json()["session"]
 
 
+def test_dial_batching_does_not_reapply_already_delivered_turns(client):
+    token = register(client)
+    for _ in range(12):
+        assert client.post('/sync/adjust', json={'field': 'brightness', 'steps': 1}).status_code == 202
+    first = client.post('/sync/bridge/poll', json={'session': token}).json()['command']
+    assert first['adjustments'] == [{'field': 'brightness', 'steps': 12}]
+    client.post('/sync/adjust', json={'field': 'brightness', 'steps': -1})
+    assert client.post('/sync/bridge/poll', json={'session': token}).json()['command'] == first
+    client.post('/sync/bridge/ack/' + first['id'], json={'session': token, 'state': 'completed'})
+    second = client.post('/sync/bridge/poll', json={'session': token}).json()['command']
+    assert second['id'] != first['id']
+    assert second['adjustments'] == [{'field': 'brightness', 'steps': -1}]
+
+
+@pytest.mark.parametrize('action', ['stop', 'lights-off'])
+def test_stop_and_off_discard_queued_dials(client, action):
+    token = register(client)
+    client.post('/sync/adjust', json={'field': 'brightness', 'steps': 1})
+    first = client.post('/sync/bridge/poll', json={'session': token}).json()['command']
+    client.post('/sync/adjust', json={'field': 'brightness', 'steps': 1})
+    stop = client.post('/sync/' + action).json()
+    assert client.post('/sync/adjust', json={'field': 'brightness', 'steps': 1}).status_code == 409
+    assert client.post('/sync/bridge/ack/' + first['id'], json={'session': token, 'state': 'completed'}).status_code == 409
+    client.post('/sync/bridge/ack/' + stop['id'], json={'session': token, 'state': 'completed'})
+    assert client.post('/sync/bridge/poll', json={'session': token}).json()['command'] is None
+
+
+def test_dial_validation_reversal_and_disconnect(client):
+    assert client.post('/sync/adjust', json={'field': 'brightness', 'steps': 1}).status_code == 503
+    token = register(client)
+    assert client.post('/sync/adjust', json={'field': 'unknown', 'steps': 1}).status_code == 422
+    assert client.post('/sync/adjust', json={'field': 'brightness', 'steps': 21}).status_code == 422
+    for steps in [1, 1, -1]:
+        client.post('/sync/adjust', json={'field': 'brightness', 'steps': steps})
+    command = client.post('/sync/bridge/poll', json={'session': token}).json()['command']
+    assert command['adjustments'] == [{'field': 'brightness', 'steps': 2}, {'field': 'brightness', 'steps': -1}]
+    client.post('/sync/bridge/disconnect', json={'session': token})
+    token = register(client)
+    assert client.post('/sync/bridge/poll', json={'session': token}).json()['command'] is None
+
+
 def test_profiles_persist_create_update_delete(client, profile):
     assert client.get("/sync/profiles").json() == []
     saved = client.post("/sync/profiles", json=profile)

@@ -18,6 +18,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 BASE_URL = "http://127.0.0.1:8765"
 APPS = {"start": "Start Sync", "stop": "Stop Sync", "off": "Lights Off", "status": "Sync Status"}
+DIAL_FIELDS = {'brightness': 'Brightness', 'saturation': 'Saturation', 'smoothing': 'Smoothing', 'crop_inset': 'Crop'}
 PRESETS = {
     'brightness-25': ('Brightness 25', {'brightness': 25}),
     'brightness-50': ('Brightness 50', {'brightness': 50}),
@@ -152,6 +153,42 @@ def applescript_string(value):
     return '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
+def dial(api, action, field, steps=None):
+    if field not in DIAL_FIELDS:
+        raise ControlError('Unsupported dial field.')
+    if action == 'adjust':
+        if steps not in (-1, 1):
+            raise ControlError('Dial steps must be -1 or 1.')
+        api.request('/sync/adjust', {'field': field, 'steps': steps})
+        return 'Dial input queued.'
+    snapshot = api.request('/sync/status')
+    if not snapshot.get('available'):
+        raise ControlError('Sync control is unavailable. Press Deck Setup first.')
+    value = snapshot['status']['settings'][field]
+    percent = value if field == 'brightness' else value * 100
+    return f'{DIAL_FIELDS[field]}: {percent:g}%'
+
+
+def dial_icon(app, key):
+    _, field, suffix = key.split('.')
+    source = ROOT / 'stream-deck/icons/dials' / f'{field}-{suffix}.svg'
+    with tempfile.TemporaryDirectory(prefix='melk-dial-icon-') as temporary:
+        root = Path(temporary)
+        subprocess.run(['/usr/bin/qlmanage', '-t', '-s', '1024', '-o', str(root), str(source)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        png = root / (source.name + '.png')
+        iconset = root / 'Dial.iconset'
+        iconset.mkdir()
+        for size in (16, 32, 128, 256, 512):
+            for scale in (1, 2):
+                name = f'icon_{size}x{size}' + ('@2x' if scale == 2 else '') + '.png'
+                subprocess.run(['/usr/bin/sips', '-z', str(size * scale), str(size * scale), str(png),
+                                '--out', str(iconset / name)], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, check=True)
+        subprocess.run(['/usr/bin/iconutil', '-c', 'icns', str(iconset), '-o',
+                        str(app / 'Contents/Resources/Dial.icns')], check=True)
+
+
 def install(destination, profile, dashboard=False):
     destination = destination.expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
@@ -163,6 +200,10 @@ def install(destination, profile, dashboard=False):
         specs += [('setup', 'Setup MELK', 'setup', []), ('refresh', 'Refresh Sources', 'refresh', []),
                   ('stop-api', 'Stop API Safely', 'stop-api', [])]
         specs += [('settings.' + key, title, 'settings', ['--preset', key]) for key, (title, _) in PRESETS.items()]
+        for field, label in DIAL_FIELDS.items():
+            for suffix, steps in [('Down', -1), ('Up', 1)]:
+                specs.append((f'dial.{field}.{suffix.lower()}', f'Dial {label} {suffix}', 'adjust', ['--field', field, '--steps', str(steps)]))
+            specs.append((f'dial.{field}.value', f'Dial {label} Value', 'value', ['--field', field]))
         for saved in API().request('/sync/profiles'):
             if saved['name'].casefold() == profile.casefold():
                 continue
@@ -178,7 +219,7 @@ def install(destination, profile, dashboard=False):
             if previous.get('CFBundleIdentifier') != bundle_id:
                 raise ControlError(f"Refusing to replace an unrelated app: {target}")
         command = [str(python), str(Path(__file__).resolve()), action, *arguments]
-        success = ('display dialog resultText buttons {"OK"} default button 1 with title "MELK Lights"' if action == 'status' else '')
+        success = ('display dialog resultText buttons {"OK"} default button 1 with title "MELK Lights"' if action in ('status', 'value') else '')
         source = f'''try
 set resultText to do shell script {applescript_string(shlex.join(command))}
 {success}
@@ -186,12 +227,66 @@ on error errorText number errorNumber
 display dialog errorText buttons {{"OK"}} default button 1 with title "MELK Lights" with icon caution
 end try
 '''
+        if action == 'adjust':
+            log = Path.home() / 'Library/Logs/MelkLED/dials.log'
+            log.parent.mkdir(parents=True, exist_ok=True)
+            field = arguments[arguments.index('--field') + 1]
+            steps = int(arguments[arguments.index('--steps') + 1])
+            request = shlex.join(['/usr/bin/curl', '-fsS', '--max-time', '5',
+                '-H', 'Content-Type: application/json', '-d', json.dumps({'field': field, 'steps': steps}),
+                BASE_URL + '/sync/adjust']) + ' >> ' + shlex.quote(str(log)) + ' 2>&1'
+            # Stay alive briefly so repeated Open events invoke reopen instead
+            # of merely focusing a busy helper and losing dial turns.
+            source = f'''property lastUse : missing value
+on run
+my sendTurn()
+end run
+on reopen
+my sendTurn()
+end reopen
+on sendTurn()
+set lastUse to current date
+try
+do shell script {applescript_string(request)}
+end try
+end sendTurn
+on idle
+if lastUse is not missing value then
+if (current date) - lastUse > 2 then quit
+end if
+return 1
+end idle
+'''
+        elif action == 'value':
+            field = arguments[arguments.index('--field') + 1]
+            scale = 1 if field == 'brightness' else 100
+            extract_available = '/usr/bin/plutil -extract available raw -o - -'
+            extract_value = f'/usr/bin/plutil -extract status.settings.{field} raw -o - -'
+            source = f'''try
+set snapshot to do shell script {applescript_string(shlex.join(['/usr/bin/curl', '-fsS', '--max-time', '5', BASE_URL + '/sync/status']))}
+set connected to do shell script "/usr/bin/printf %s " & quoted form of snapshot & " | {extract_available}"
+if connected is not "true" then error "Sync control is unavailable. Press Deck Setup first."
+set currentValue to do shell script "/usr/bin/printf %s " & quoted form of snapshot & " | {extract_value}"
+set percent to (currentValue as real) * {scale}
+display dialog "{DIAL_FIELDS[field]}: " & percent & "%" buttons {{"OK"}} default button 1 with title "MELK Lights"
+on error errorText
+display dialog errorText buttons {{"OK"}} default button 1 with title "MELK Lights" with icon caution
+end try
+'''
         with tempfile.TemporaryDirectory(prefix='.melk-controls-', dir=destination) as temporary:
             stage = Path(temporary) / (title + '.app')
-            subprocess.run(['/usr/bin/osacompile', '-o', str(stage)], input=source, text=True, check=True)
+            subprocess.run(['/usr/bin/osacompile', *(['-s'] if action == 'adjust' else []), '-o', str(stage)], input=source, text=True, check=True)
+            if key.startswith('dial.'):
+                dial_icon(stage, key)
             path = stage / 'Contents/Info.plist'
             info = plistlib.loads(path.read_bytes())
             info.update(CFBundleIdentifier=bundle_id, CFBundleName=title)
+            if key.startswith('dial.'):
+                info.pop('CFBundleIconName', None)
+                info['CFBundleIconFile'] = 'Dial.icns'
+                info['CFBundleVersion'] = '2'
+            if action == 'adjust':
+                info['LSUIElement'] = True
             path.write_bytes(plistlib.dumps(info))
             subprocess.run(['/usr/bin/codesign', '--force', '--deep', '--sign', '-', str(stage)], check=True)
             subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(stage)], check=True)
@@ -211,7 +306,9 @@ end try
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=[*APPS, 'install', 'setup', 'stop-api', 'refresh', 'settings'])
+    parser.add_argument('action', choices=[*APPS, 'install', 'setup', 'stop-api', 'refresh', 'settings', 'adjust', 'value'])
+    parser.add_argument('--field', choices=DIAL_FIELDS)
+    parser.add_argument('--steps', type=int, choices=(-1, 1))
     parser.add_argument('--preset', choices=PRESETS)
     parser.add_argument('--dashboard', action='store_true', help='Install all saved profiles and live settings controls')
     parser.add_argument('--profile', help='Saved sync profile name (required for start/install)')
@@ -221,6 +318,10 @@ def main():
         parser.error('--profile is required for start/install')
     if args.action == 'settings' and not args.preset:
         parser.error('--preset is required for settings')
+    if args.action in ('adjust', 'value') and not args.field:
+        parser.error('--field is required for dial actions')
+    if args.action == 'adjust' and args.steps is None:
+        parser.error('--steps is required for adjust')
     try:
         if args.action == 'install':
             install(args.output, args.profile, dashboard=args.dashboard)
@@ -228,6 +329,8 @@ def main():
             print(setup())
         elif args.action == 'stop-api':
             print(stop_service())
+        elif args.action in ('adjust', 'value'):
+            print(dial(API(), args.action, args.field, args.steps))
         else:
             print(control(API(), args.action, args.profile, preset=args.preset))
     except (KeyError, TypeError, AttributeError):

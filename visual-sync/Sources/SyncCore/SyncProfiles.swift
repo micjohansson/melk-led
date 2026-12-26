@@ -135,6 +135,7 @@ public struct BridgeCommand: Decodable, Sendable {
     public let action: String
     public let profile: SyncProfile?
     public let settings: SettingsPatch?
+    public let adjustments: [SettingsAdjustment]?
 }
 
 public actor AutomationClient {
