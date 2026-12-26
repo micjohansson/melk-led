@@ -6,7 +6,7 @@ public struct SettingsAdjustment: Decodable, Sendable {
 }
 
 /// Retain applied IDs even if an acknowledgement is lost and the API retries.
-public final class AppliedDialCommands {
+public final class AppliedControlCommands {
     private var ids: [String] = []
     public init() {}
     public func contains(_ id: String) -> Bool { ids.contains(id) }

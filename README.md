@@ -32,6 +32,8 @@ For the installable local beta and its **Turn all lights off** control, see
 [Beta installation](visual-sync/BETA.md).
 For Stream Deck buttons using the existing local API, see
 [Stream Deck controls](stream-deck/README.md).
+The local plugin adds named live dial bars, a guided sync workflow, manual
+colour/effect controls and temporary effects with coordinated restoration.
 
 ## Install
 

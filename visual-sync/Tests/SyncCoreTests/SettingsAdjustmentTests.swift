@@ -3,7 +3,7 @@ import XCTest
 
 final class SettingsAdjustmentTests: XCTestCase {
     func testLostAcknowledgementDoesNotApplyRelativeInputAgain() throws {
-        let applied = AppliedDialCommands()
+        let applied = AppliedControlCommands()
         var settings = SyncSettings(brightness: 20)
         for _ in 0..<3 {
             try applied.apply(id: "same-command-retried") {

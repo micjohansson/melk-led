@@ -148,7 +148,7 @@ class SyncBroker:
             if action not in ("stop", "lights_off"):
                 raise HTTPException(409, "Another sync command is still pending")
             self.finish_pending("superseded", "Replaced by " + ("Lights Off" if action == "lights_off" else "Stop"))
-        if action == "start" and any(self.status.get(key) for key in ("running", "stopping", "loading")):
+        if action in ("start", "load", "start_current", "toggle_output") and any(self.status.get(key) for key in ("running", "stopping", "loading")):
             raise HTTPException(409, "Stop the current run before starting a profile")
         if action != "adjust_settings":
             self.adjustments.clear()

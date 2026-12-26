@@ -69,6 +69,11 @@ lights are off. API control never grants screen permission or launches the app.
 | POST | `/sync/refresh-sources` | Ask the idle app to refresh that list |
 | GET | `/sync/status` | Availability, app state, and pending command ID |
 | POST | `/sync/start` | Start the saved profile; body `{"profile_id":"…"}` |
+| POST | `/sync/load` | Load a profile without starting; same body |
+| POST | `/sync/start-current` | Start the current loaded setup, preserving live/output values |
+| POST | `/sync/toggle-output` | Toggle Lights/Preview while idle |
+| POST | `/sync/toggle-dimming` | Atomically toggle brightness following |
+| POST | `/sync/toggle-sampling` | Atomically switch Average/Dominant |
 | POST | `/sync/stop` | Stop capture/updates; leaves last light state |
 | POST | `/sync/lights-off` | Stop/drain sync, then turn all configured lights off |
 | PATCH | `/sync/settings` | Change live brightness/dimming/smoothing/crop |
@@ -207,3 +212,11 @@ batches input and deduplicates deliveries. Stop/Off/disconnect discard input;
 new profile/settings commands discard unsent turns. Failed/expired batches
 discard later queued turns. The native app clamps values and applies reversals
 in order. Dial traffic cannot start capture.
+
+The native Stream Deck plugin separates Load, Lights/Preview and Start. Load
+and changing output are idle-only API operations; the plugin first requests
+Stop and waits for stopped status. Retried native toggles and current-start
+commands use applied-command IDs so a lost acknowledgement cannot toggle twice
+or restart a stopped run. Manual light controls coordinate through the same
+bridge before using the existing light endpoints; no second listener or BLE
+owner is introduced. See the Stream Deck guide for effect restoration rules.

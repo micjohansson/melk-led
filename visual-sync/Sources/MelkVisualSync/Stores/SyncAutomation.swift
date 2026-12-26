@@ -26,7 +26,7 @@ final class SyncAutomation {
     @ObservationIgnored private var setupTask: Task<Void, Never>?
     @ObservationIgnored private var setupGeneration = UUID()
     @ObservationIgnored private var automaticRestoreSuspended = false
-    @ObservationIgnored private let appliedDials = AppliedDialCommands()
+    @ObservationIgnored private let appliedCommands = AppliedControlCommands()
 
     init(store: SyncStore) {
         self.store = store
@@ -231,7 +231,7 @@ final class SyncAutomation {
 
     private func receive(_ command: BridgeCommand, token: String) {
         if remoteCommand == command.id { return }
-        if command.action == "adjust_settings", appliedDials.contains(command.id) {
+        if appliedCommands.contains(command.id) {
             Task { try? await client.acknowledge(session: token, command: command.id, error: nil) }
             return
         }
@@ -249,6 +249,24 @@ final class SyncAutomation {
             var failure: String?
             do {
                 switch command.action {
+                case "load":
+                    guard let profile = command.profile else { throw SyncError.message("Missing profile") }
+                    try await self.store.applyProfile(profile)
+                    try Task.checkCancellation()
+                    self.selectedProfile = profile.id; self.profileName = profile.name
+                case "start_current":
+                    try self.appliedCommands.apply(id: command.id) {
+                        guard self.store.canStart else { throw SyncError.message("Load a profile or choose a source before Start.") }
+                        self.store.start()
+                    }
+                case "toggle_output":
+                    try self.appliedCommands.apply(id: command.id) { try self.store.toggleOutput() }
+                case "toggle_dimming":
+                    self.appliedCommands.apply(id: command.id) { self.store.followBrightness.toggle() }
+                case "toggle_sampling":
+                    self.appliedCommands.apply(id: command.id) {
+                        self.store.samplingMode = self.store.samplingMode == .average ? .dominant : .average
+                    }
                 case "lights_off":
                     // Keep this explicitly opted-in API session usable for the
                     // next deliberate Stream Deck Start. UI Off still disables it.
@@ -265,7 +283,7 @@ final class SyncAutomation {
                     self.store.applySettings(settings)
                 case "adjust_settings":
                     guard let adjustments = command.adjustments else { throw SyncError.message("Missing dial adjustments") }
-                    try self.appliedDials.apply(id: command.id) {
+                    try self.appliedCommands.apply(id: command.id) {
                         try self.store.applyAdjustments(adjustments)
                     }
                 case "refresh_sources":

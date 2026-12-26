@@ -67,6 +67,32 @@ async def start(body: StartBody, request: Request):
     return broker.issue("start", profile=store.get(body.profile_id).model_dump(mode="json"))
 
 
+@router.post("/load", status_code=202)
+async def load_profile(body: StartBody, request: Request):
+    store, broker = services(request)
+    return broker.issue("load", profile=store.get(body.profile_id).model_dump(mode="json"))
+
+
+@router.post("/start-current", status_code=202)
+async def start_current(request: Request):
+    return services(request)[1].issue("start_current")
+
+
+@router.post("/toggle-output", status_code=202)
+async def toggle_output(request: Request):
+    return services(request)[1].issue("toggle_output")
+
+
+@router.post("/toggle-dimming", status_code=202)
+async def toggle_dimming(request: Request):
+    return services(request)[1].issue("toggle_dimming")
+
+
+@router.post("/toggle-sampling", status_code=202)
+async def toggle_sampling(request: Request):
+    return services(request)[1].issue("toggle_sampling")
+
+
 @router.post("/stop", status_code=202)
 async def stop(request: Request):
     return services(request)[1].issue("stop")

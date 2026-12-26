@@ -74,6 +74,22 @@ def test_dial_validation_reversal_and_disconnect(client):
     assert client.post('/sync/bridge/poll', json={'session': token}).json()['command'] is None
 
 
+def test_load_output_and_current_start_are_separate_controls(client, profile):
+    saved=client.post('/sync/profiles',json=profile).json()
+    token=register(client)
+    for path,action,body in [('load','load',{'profile_id':saved['id']}),('toggle-output','toggle_output',{}),
+                             ('toggle-dimming','toggle_dimming',{}),('toggle-sampling','toggle_sampling',{}),
+                             ('start-current','start_current',{})]:
+        result=client.post('/sync/'+path,json=body)
+        assert result.status_code==202
+        command=client.post('/sync/bridge/poll',json={'session':token}).json()['command']
+        assert command['action']==action
+        client.post('/sync/bridge/ack/'+command['id'],json={'session':token,'state':'completed'})
+    client.post('/sync/bridge/poll',json={'session':token,'status':{'running':True}})
+    assert client.post('/sync/load',json={'profile_id':saved['id']}).status_code==409
+    assert client.post('/sync/toggle-output').status_code==409
+
+
 def test_profiles_persist_create_update_delete(client, profile):
     assert client.get("/sync/profiles").json() == []
     saved = client.post("/sync/profiles", json=profile)

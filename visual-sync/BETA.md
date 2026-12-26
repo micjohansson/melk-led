@@ -98,3 +98,7 @@ Deck **Setup** starts the local API, opens the companion and restores that appro
 It does not start capture. Choose a saved-profile key to begin; press Stop before
 choosing another profile. Revoking remembered approval disables the bridge.
 Screen Recording permission remains controlled by macOS.
+
+Build 8 adds the explicit Load / Lights-or-Preview / Start controls used by the
+local MELK Stream Deck plugin. See stream-deck/README.md in the checkout for
+live bars, normal light controls and one-shot acceptance tests.

@@ -63,6 +63,13 @@ final class SyncStore {
         if let value = patch.cropInset { cropInset = value }
     }
 
+    func toggleOutput() throws {
+        guard !busy else { throw SyncError.message("Stop sync before changing Lights/Preview output.") }
+        let loadedProfile = activeProfileId
+        sendToLights.toggle()
+        activeProfileId = loadedProfile
+    }
+
     func applyAdjustments(_ adjustments: [SettingsAdjustment]) throws {
         guard !stopping, !poweringOff, !stoppingAPI, !loadingProfile else {
             throw SyncError.message("Wait until the current operation finishes before adjusting dials.")

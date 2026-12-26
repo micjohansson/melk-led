@@ -310,3 +310,21 @@ failed/expired commands discard queued input. Native settings clamp every
 relative change and never start capture. Turn helpers handle reopen events
 and briefly stay open; value helpers are read-only. Keep the standard right
 toolbar and Audio page when editing MELK controls.
+
+## Native Stream Deck plugin
+
+`stream-deck/plugin` is a local Node 24 plugin using the Stream Deck WebSocket
+connection and existing localhost API only. It receives metadata/settings, never
+pixels, and has no BLE owner or new HTTP listener. The main flow is Connect,
+Load, Lights/Preview, then explicit Start. Native non-idempotent toggles and
+current-start retain applied IDs across acknowledgement failures.
+
+Manual controls and one-shots share one plugin coordinator. Stop native sync
+and wait for idle before manual writes. Never abort an accepted write to skip
+ahead to Off; newer intents wait for settlement, cancel future steps and block
+restoration. One-shots restore the last plugin manual look or explicitly resume
+an unchanged source/run. Stop/Off, source changes and unavailable control block
+restoration. Firmware effects need Stop Effect/colour/Off; stopping host updates
+alone does not stop a firmware animation. Manual state is requested/last-sent,
+not hardware telemetry. Keep profiles and manual preferences in local support
+files, outside the release bundle, and preserve unreadable state files.
