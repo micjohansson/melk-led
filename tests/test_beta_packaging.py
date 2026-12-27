@@ -13,14 +13,18 @@ spec.loader.exec_module(beta)
 
 
 @pytest.mark.parametrize('action,title', [('start', 'Start'), ('stop', 'Stop')])
-def test_launcher_quotes_checkout_with_spaces_and_keeps_it_local(tmp_path, action, title):
+def test_launcher_quotes_checkout_with_spaces_and_keeps_it_local(tmp_path, action, title, monkeypatch):
     checkout = tmp_path / "checkout with 'quotes' and spaces"
     (checkout / '.venv/bin').mkdir(parents=True)
     (checkout / '.venv/bin/python').touch()
     (checkout / 'scripts').mkdir()
     (checkout / 'scripts/macos-launchers.py').touch()
     support = tmp_path / 'Support'
+    calls = []
+    monkeypatch.setattr(beta, 'run', lambda *args: calls.append(args))
     beta.write_local_launcher(support, checkout)
+    assert calls == [(checkout / '.venv/bin/python', checkout / 'scripts/macos-launchers.py',
+                      'build', '--output', support, '--api-only', '--replace')]
     launcher = support / f'{title} LED API.command'
     command = launcher.read_text().split('exec ', 1)[1].strip()
     assert shlex.split(command) == [str(checkout / '.venv/bin/python'), str(checkout / 'scripts/macos-launchers.py'), action]

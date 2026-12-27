@@ -78,6 +78,11 @@ class StartBody(Model):
     profile_id: UUID
 
 
+class SettingsAdjustment(Model):
+    field: Literal["brightness", "saturation", "smoothing", "crop_inset"]
+    steps: int = Field(ge=-20, le=20)
+
+
 class BridgeSession(Model):
     session: str
 

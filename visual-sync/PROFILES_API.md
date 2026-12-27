@@ -32,7 +32,8 @@ must be unique ignoring case; at most 100 profiles are supported.
 
 First refresh sources in the companion and grant Screen Recording access.
 Then enable **Allow sync API control for this session**. Keep the companion
-open; this opt-in is not persisted across launches. Local API clients can
+open. Approval is session-only by default. Optionally enable **Remember API control
+approval** to persist explicit approval on this Mac. Local API clients can
 read source/window names and start saved capture profiles, including light
 output if saved that way. Like the existing light endpoints, this localhost
 API has no user authentication: do not expose it publicly.
@@ -45,7 +46,12 @@ Only one capture-app session is supported. The session token prevents stale
 instances from acknowledging new commands; it is not an authentication system
 against other local processes. Run one API worker/process.
 
-If either process restarts or the bridge disconnects, enable API control again.
+With remembered approval, the companion refreshes sources and enables control on launch,
+and reconnects after API outages without starting a profile. The Deck Setup helper
+starts the API and opens `melkvisualsync://setup`; that URL only restores previously
+remembered approval and cannot grant it or start capture. Turning the remembered setting
+off revokes it and disables current control. Without remembered approval, enable API
+control again after a restart or disconnection.
 Disabling API control cancels pending remote profile loading, but a local sync
 run may continue. API control being unavailable does not imply the app or
 lights are off. API control never grants screen permission or launches the app.
@@ -63,9 +69,15 @@ lights are off. API control never grants screen permission or launches the app.
 | POST | `/sync/refresh-sources` | Ask the idle app to refresh that list |
 | GET | `/sync/status` | Availability, app state, and pending command ID |
 | POST | `/sync/start` | Start the saved profile; body `{"profile_id":"…"}` |
+| POST | `/sync/load` | Load a profile without starting; same body |
+| POST | `/sync/start-current` | Start the current loaded setup, preserving live/output values |
+| POST | `/sync/toggle-output` | Toggle Lights/Preview while idle |
+| POST | `/sync/toggle-dimming` | Atomically toggle brightness following |
+| POST | `/sync/toggle-sampling` | Atomically switch Average/Dominant |
 | POST | `/sync/stop` | Stop capture/updates; leaves last light state |
 | POST | `/sync/lights-off` | Stop/drain sync, then turn all configured lights off |
 | PATCH | `/sync/settings` | Change live brightness/dimming/smoothing/crop |
+| POST | `/sync/adjust` | Queue relative dial input: `{"field":"brightness","steps":1}` |
 | GET | `/sync/commands/{id}` | Check completion/failure of an accepted command |
 
 Interactive API docs are at `/docs`. Profile CRUD works while the companion
@@ -99,8 +111,9 @@ user-stopped capture, unrecognised capture errors and API/BLE failures stop the 
 
 The native beta's **Turn all lights off** action disables the bridge session,
 cancels profile loading, stops/drains sync's submitted request and sends Off to
-each configured physical controller once. Re-enable API control explicitly
-afterward. Other light clients remain independent and may issue later commands.
+each configured physical controller once. The current session stays disabled afterward.
+Enable it explicitly, or use Deck Setup if you previously remembered approval. Other
+light clients remain independent and may issue later commands.
 
 The API's **POST `/sync/lights-off`** uses the same stop/drain/off operation,
 but retains the explicitly enabled bridge session for subsequent deliberate
@@ -112,7 +125,7 @@ commands while capture could still be running. See [Stream Deck setup](../stream
 The beta's **Stop LED API** button stops/drains sync and disables this bridge
 session before invoking the local checkout-scoped stop launcher. Lights retain
 their last state. All API clients lose access while the server is stopped;
-restart the API and explicitly enable control again when needed. The app checks
+restart the API and enable control again when needed, or use Deck Setup with remembered approval. The app checks
 that the endpoint is unreachable before reporting shutdown; HTTP errors or
 timeouts alone are not treated as a successful stop.
 
@@ -191,3 +204,21 @@ Example create/update body (replace the source with a real returned reference):
 - Bad profile/settings requests and duplicate names should be rejected. Keep
   a backup if deliberately testing a corrupt real profile file; automated
   storage tests use temporary files and never alter personal profiles.
+
+Dial fields are brightness, saturation, smoothing and crop_inset; each request
+accepts -20 to 20 integer steps. Step sizes are 5, 0.1, 0.05 and 0.01 respectively.
+Acceptance returns 202/queued, not confirmation of application. The bridge
+batches input and deduplicates deliveries. Stop/Off/disconnect discard input;
+new profile/settings commands discard unsent turns. Failed/expired batches
+discard later queued turns. The native app clamps values and applies reversals
+in order. Dial traffic cannot start capture.
+
+The native Stream Deck plugin separates Load, Lights/Preview and Start. Load
+and changing output are idle-only API operations; the plugin first requests
+Stop and waits for stopped status. Retried native toggles and current-start
+commands use applied-command IDs so a lost acknowledgement cannot toggle twice
+or restart a stopped run. Manual light controls coordinate through the same
+bridge before using the existing light endpoints; no second listener or BLE
+owner is introduced. See the Stream Deck guide for effect restoration rules.
+
+Build 9 adds `POST /sync/save-current` to create a timestamped profile from the companion’s live configuration. Check the returned command ID for completion. Saving leaves capture and the loaded profile unchanged.

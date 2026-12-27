@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Observation
 import SyncCore
 
@@ -11,6 +12,7 @@ final class SyncAutomation {
     private(set) var profileMessage = "Connect to the updated API to load profiles."
     private(set) var bridgeMessage = "API control is off."
     private(set) var controlEnabled = false
+    private(set) var rememberControl = false
     private(set) var working = false
     @ObservationIgnored let store: SyncStore
     @ObservationIgnored private let client = AutomationClient()
@@ -20,8 +22,60 @@ final class SyncAutomation {
     @ObservationIgnored private var remoteCommand: String?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var controlGeneration = UUID()
+    @ObservationIgnored private let consent = ControlConsent()
+    @ObservationIgnored private var setupTask: Task<Void, Never>?
+    @ObservationIgnored private var setupGeneration = UUID()
+    @ObservationIgnored private var automaticRestoreSuspended = false
+    @ObservationIgnored private let appliedCommands = AppliedControlCommands()
 
-    init(store: SyncStore) { self.store = store }
+    init(store: SyncStore) {
+        self.store = store
+        rememberControl = consent.remembered
+    }
+
+    func setRememberControl(_ enabled: Bool) {
+        consent.remembered = enabled
+        rememberControl = enabled
+        if enabled { restoreRememberedControl(explicit: true) }
+        else { disableControl() }
+    }
+
+    func handleSetupURL(_ url: URL) {
+        if ControlConsent.isStopAPI(url) {
+            let launcher = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/MelkLED/Stop LED API.app")
+            guard FileManager.default.fileExists(atPath: launcher.path) else {
+                bridgeMessage = "Reinstall the beta to repair the local Stop API launcher."
+                return
+            }
+            stopAPI { NSWorkspace.shared.open(launcher) }
+            return
+        }
+        guard consent.permitsSetup(url) else {
+            bridgeMessage = "Setup cannot grant API access. Enable Remember API control approval in this app first."
+            return
+        }
+        restoreRememberedControl(explicit: true)
+    }
+
+    func restoreRememberedControl(explicit: Bool = false) {
+        guard (!automaticRestoreSuspended || explicit), rememberControl, !controlEnabled,
+              setupTask == nil, !store.stoppingAPI, !store.poweringOff else { return }
+        automaticRestoreSuspended = false
+        let id = UUID()
+        setupGeneration = id
+        setupTask = Task { [weak self] in
+            guard let self else { return }
+            defer { if self.setupGeneration == id { self.setupTask = nil } }
+            if self.store.sources.isEmpty { await self.store.refreshSources() }
+            guard !Task.isCancelled, self.setupGeneration == id, self.rememberControl else { return }
+            guard !self.store.sources.isEmpty else {
+                self.bridgeMessage = "Remembered control could not list capture sources. Check Screen Recording access and Refresh sources."
+                return
+            }
+            self.setControl(true)
+        }
+    }
 
     var canStop: Bool { !store.stopping && !store.poweringOff && !store.stoppingAPI && (store.running || working) }
 
@@ -115,7 +169,8 @@ final class SyncAutomation {
         bridgeMessage = "Connecting API control…"
         pollTask = Task { [weak self] in
             guard let self else { return }
-            do {
+            repeat {
+              do {
                 let token = try await self.client.register()
                 guard self.controlGeneration == controlId, !Task.isCancelled else {
                     Task { try? await self.client.disconnect(session: token) }
@@ -132,9 +187,18 @@ final class SyncAutomation {
                     else if self.remoteCommand != nil { self.stopRemoteWork() }
                     try await Task.sleep(for: .milliseconds(500))
                 }
-            } catch {
-                if !Task.isCancelled, self.controlGeneration == controlId { self.bridgeMessage = "API control disconnected: \(error.localizedDescription). Enable it again after reconnecting." }
-            }
+              } catch {
+                guard !Task.isCancelled, self.controlGeneration == controlId else { break }
+                self.session = nil
+                self.stopRemoteWork()
+                if !self.rememberControl {
+                    self.bridgeMessage = "API control disconnected: \(error.localizedDescription). Enable it again after reconnecting."
+                    break
+                }
+                self.bridgeMessage = "Waiting for LED API; remembered approval allows reconnecting. \(error.localizedDescription)"
+                do { try await Task.sleep(for: .seconds(1)) } catch { break }
+              }
+            } while !Task.isCancelled && self.controlGeneration == controlId && self.rememberControl
             if self.controlGeneration == controlId {
                 self.controlEnabled = false
                 self.session = nil
@@ -151,6 +215,9 @@ final class SyncAutomation {
     }
 
     func disableControl() {
+        automaticRestoreSuspended = true
+        setupGeneration = UUID()
+        setupTask?.cancel(); setupTask = nil
         controlGeneration = UUID()
         controlEnabled = false
         pollTask?.cancel(); pollTask = nil
@@ -164,6 +231,10 @@ final class SyncAutomation {
 
     private func receive(_ command: BridgeCommand, token: String) {
         if remoteCommand == command.id { return }
+        if appliedCommands.contains(command.id) {
+            Task { try? await client.acknowledge(session: token, command: command.id, error: nil) }
+            return
+        }
         if command.action == "stop" {
             stop()
             Task { try? await client.acknowledge(session: token, command: command.id, error: nil) }
@@ -178,6 +249,38 @@ final class SyncAutomation {
             var failure: String?
             do {
                 switch command.action {
+                case "save_current":
+                    guard !self.store.loadingProfile, !self.store.stopping else {
+                        throw SyncError.message("Wait for the current operation before saving.")
+                    }
+                    let formatter = DateFormatter()
+                    formatter.locale = Locale(identifier: "en_US_POSIX")
+                    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+                    let name = "Deck " + formatter.string(from: Date())
+                    let profile = try self.store.profile(name: name)
+                    let saved = try await self.client.save(profile, creating: true)
+                    self.appliedCommands.apply(id: command.id) {}
+                    try Task.checkCancellation()
+                    await self.refreshProfiles()
+                    self.profileMessage = "Saved " + saved.name
+                case "load":
+                    guard let profile = command.profile else { throw SyncError.message("Missing profile") }
+                    try await self.store.applyProfile(profile)
+                    try Task.checkCancellation()
+                    self.selectedProfile = profile.id; self.profileName = profile.name
+                case "start_current":
+                    try self.appliedCommands.apply(id: command.id) {
+                        guard self.store.canStart else { throw SyncError.message("Load a profile or choose a source before Start.") }
+                        self.store.start()
+                    }
+                case "toggle_output":
+                    try self.appliedCommands.apply(id: command.id) { try self.store.toggleOutput() }
+                case "toggle_dimming":
+                    self.appliedCommands.apply(id: command.id) { self.store.followBrightness.toggle() }
+                case "toggle_sampling":
+                    self.appliedCommands.apply(id: command.id) {
+                        self.store.samplingMode = self.store.samplingMode == .average ? .dominant : .average
+                    }
                 case "lights_off":
                     // Keep this explicitly opted-in API session usable for the
                     // next deliberate Stream Deck Start. UI Off still disables it.
@@ -192,6 +295,11 @@ final class SyncAutomation {
                 case "settings":
                     guard let settings = command.settings else { throw SyncError.message("Missing settings") }
                     self.store.applySettings(settings)
+                case "adjust_settings":
+                    guard let adjustments = command.adjustments else { throw SyncError.message("Missing dial adjustments") }
+                    try self.appliedCommands.apply(id: command.id) {
+                        try self.store.applyAdjustments(adjustments)
+                    }
                 case "refresh_sources":
                     guard !self.store.busy else { throw SyncError.message("Stop before refreshing sources") }
                     await self.store.refreshSources()

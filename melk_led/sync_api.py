@@ -2,7 +2,7 @@
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from .sync_control import ProfileStore, SyncBroker
-from .sync_models import ProfileInput, Profile, StartBody, SettingsPatch, Poll, Acknowledge, BridgeSession
+from .sync_models import ProfileInput, Profile, StartBody, SettingsPatch, SettingsAdjustment, Poll, Acknowledge, BridgeSession
 
 router = APIRouter(prefix="/sync", tags=["Visual sync"])
 
@@ -67,6 +67,37 @@ async def start(body: StartBody, request: Request):
     return broker.issue("start", profile=store.get(body.profile_id).model_dump(mode="json"))
 
 
+@router.post("/save-current", status_code=202)
+async def save_current(request: Request):
+    return services(request)[1].issue("save_current")
+
+
+@router.post("/load", status_code=202)
+async def load_profile(body: StartBody, request: Request):
+    store, broker = services(request)
+    return broker.issue("load", profile=store.get(body.profile_id).model_dump(mode="json"))
+
+
+@router.post("/start-current", status_code=202)
+async def start_current(request: Request):
+    return services(request)[1].issue("start_current")
+
+
+@router.post("/toggle-output", status_code=202)
+async def toggle_output(request: Request):
+    return services(request)[1].issue("toggle_output")
+
+
+@router.post("/toggle-dimming", status_code=202)
+async def toggle_dimming(request: Request):
+    return services(request)[1].issue("toggle_dimming")
+
+
+@router.post("/toggle-sampling", status_code=202)
+async def toggle_sampling(request: Request):
+    return services(request)[1].issue("toggle_sampling")
+
+
 @router.post("/stop", status_code=202)
 async def stop(request: Request):
     return services(request)[1].issue("stop")
@@ -86,6 +117,12 @@ async def settings(body: SettingsPatch, request: Request):
 @router.post("/refresh-sources", status_code=202)
 async def refresh_sources(request: Request):
     return services(request)[1].issue("refresh_sources")
+
+
+@router.post("/adjust", status_code=202)
+async def adjust(body: SettingsAdjustment, request: Request):
+    """Queue relative dial input; acceptance is not proof it has been applied."""
+    return services(request)[1].adjust(body.field, body.steps)
 
 
 @router.get("/commands/{command_id}")

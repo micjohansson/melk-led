@@ -170,8 +170,15 @@ memory; send colour/brightness commands and automation metadata only to localhos
 Profiles/automation additionally exchange local source metadata, settings and
 status (never image data) through the Python `/sync` router. Profile JSON is
 owned by the API; use atomic writes and preserve unreadable files. The app's
-control bridge is opt-in per session, polls commands, and must cancel stale or
+control bridge is opt-in per session by default, polls commands, and must cancel stale or
 superseded profile-loading tasks. No second HTTP listening port or BLE owner.
+Remember API control approval is a separate explicit, off-by-default local preference.
+It permits source refresh/control registration on launch and reconnect after API
+outages, never automatic capture. Revocation disables current control. The exact
+melkvisualsync://setup URL only restores already-remembered approval; reject
+arguments. The exact melkvisualsync://stop-api route invokes native stop/drain
+and the scoped shutdown launcher, never direct shutdown during sync. UI Off and Stop API still disable the current
+session and cancel setup/reconnect tasks; deliberate Setup may restore consent.
 
 - `Sources/SyncCore/`: sRGB sampling, smoothing, mapping validation, HTTP API.
 - `Sources/MelkVisualSync/`: capture, observable run state, native views/app.
@@ -185,8 +192,12 @@ superseded profile-loading tasks. No second HTTP listening port or BLE owner.
   notarized. Installer backs up a previous matching app and rejects foreign IDs.
 
 Stop LED API disables the bridge, cancels profile work and drains the current
-run before invoking the locally generated Stop launcher. The helper only kills
-API processes from its configured checkout, never arbitrary port listeners.
+run before invoking the locally generated background Stop app. The companion
+and Stream Deck use generated .app helpers, never Terminal .command launchers;
+start uses LaunchServices' framework Python.app without a waiting shell or
+log tail. Keep console launchers for troubleshooting and logs on disk.
+The helper only kills API processes from its configured checkout, never
+arbitrary port listeners.
 Report stopped only after connection refusal; HTTP error responses and timeouts
 do not prove shutdown. Lights retain their last state. Block new starts and Off
 while service shutdown is pending; restarting the API never resumes sync itself.
@@ -288,3 +299,32 @@ timers, or a model-specific scene), capture the official app's writes:
 
 Send any new `7E..EF` frames here and they can be decoded and added to
 `protocol.py`.
+
+## Stream Deck relative dials
+
+POST /sync/adjust accepts field/steps and queues bounded batches; it does not
+read stale heartbeat settings to compute absolute values. Preserve direction
+reversals at range limits. Once delivered, a batch is immutable and deduplicated
+by command ID; later turns wait for the next batch. Stop/Off/disconnect and
+failed/expired commands discard queued input. Native settings clamp every
+relative change and never start capture. Turn helpers handle reopen events
+and briefly stay open; value helpers are read-only. Keep the standard right
+toolbar and Audio page when editing MELK controls.
+
+## Native Stream Deck plugin
+
+`stream-deck/plugin` is a local Node 24 plugin using the Stream Deck WebSocket
+connection and existing localhost API only. It receives metadata/settings, never
+pixels, and has no BLE owner or new HTTP listener. The main flow is Connect,
+Load, Lights/Preview, then explicit Start. Native non-idempotent toggles and
+current-start retain applied IDs across acknowledgement failures.
+
+Manual controls and one-shots share one plugin coordinator. Stop native sync
+and wait for idle before manual writes. Never abort an accepted write to skip
+ahead to Off; newer intents wait for settlement, cancel future steps and block
+restoration. One-shots restore the last plugin manual look or explicitly resume
+an unchanged source/run. Stop/Off, source changes and unavailable control block
+restoration. Firmware effects need Stop Effect/colour/Off; stopping host updates
+alone does not stop a firmware animation. Manual state is requested/last-sent,
+not hardware telemetry. Keep profiles and manual preferences in local support
+files, outside the release bundle, and preserve unreadable state files.

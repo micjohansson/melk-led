@@ -43,7 +43,7 @@ struct ServiceControls: View {
 
     private func stopAPI() {
         let launcher = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/MelkLED/Stop LED API.command")
+            .appendingPathComponent("Library/Application Support/MelkLED/Stop LED API.app")
         guard FileManager.default.fileExists(atPath: launcher.path) else {
             launchMessage = "Install the updated beta to connect its Stop LED API launcher. See Help → Beta guide."
             return
@@ -54,13 +54,14 @@ struct ServiceControls: View {
 
     private func startAPI() {
         let launcher = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/MelkLED/Start LED API.command")
+            .appendingPathComponent("Library/Application Support/MelkLED/Start LED API.app")
         guard FileManager.default.fileExists(atPath: launcher.path) else {
             launchMessage = "Install the local beta to connect its API launcher. See Help → Beta guide."
             return
         }
         launchMessage = NSWorkspace.shared.open(launcher)
-            ? "API launcher opened in Terminal. Click Check API once it is ready."
+            ? "Starting API in the background. Click Check API once it is ready. Logs: ~/Library/Logs/MelkLED/start.log"
             : "Could not open the API launcher. Reinstall the beta to repair it."
+        automation.restoreRememberedControl(explicit: true)
     }
 }

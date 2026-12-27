@@ -63,6 +63,27 @@ final class SyncStore {
         if let value = patch.cropInset { cropInset = value }
     }
 
+    func toggleOutput() throws {
+        guard !busy else { throw SyncError.message("Stop sync before changing Lights/Preview output.") }
+        let loadedProfile = activeProfileId
+        sendToLights.toggle()
+        activeProfileId = loadedProfile
+    }
+
+    func applyAdjustments(_ adjustments: [SettingsAdjustment]) throws {
+        guard !stopping, !poweringOff, !stoppingAPI, !loadingProfile else {
+            throw SyncError.message("Wait until the current operation finishes before adjusting dials.")
+        }
+        var updated = settings
+        for adjustment in adjustments {
+            try updated.adjust(field: adjustment.field, steps: adjustment.steps)
+        }
+        brightness = updated.brightness
+        saturation = updated.saturation
+        smoothing = updated.smoothing
+        cropInset = updated.cropInset
+    }
+
     func profile(name: String, id: String = UUID().uuidString.lowercased()) throws -> SyncProfile {
         guard let source = sources.first(where: { $0.id == selectedSource }) else {
             throw SyncError.message("Choose and refresh a capture source before saving a profile.")
