@@ -28,7 +28,8 @@ class MelkManager:
         dev = self._devices.get(address)
         if dev is None:
             dev = MelkDevice(address, name=self.config.address_name(address),
-                             white_mode=self.config.white_mode(address))
+                             white_mode=self.config.white_mode(address),
+                             rgb_order=self.config.rgb_order(address))
             self._devices[address] = dev
         return dev
 

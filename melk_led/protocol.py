@@ -84,6 +84,9 @@ def power(on: bool) -> bytes:
     return _frame(0x7E, 0x04, 0x04, 0x00, 0x00, 0x00, 0xFF, 0x00, 0xEF)
 
 
+RGB_ORDERS = ("RGB", "RBG", "GRB", "GBR", "BRG", "BGR")
+
+
 def color(r: int, g: int, b: int) -> bytes:
     """Set static RGB colour. Each channel is 0-255."""
     r, g, b = (_clamp(c, 0, 255) for c in (r, g, b))

@@ -54,11 +54,15 @@ class MelkDevice:
         retries: int = DEFAULT_RETRIES,
         ble_device: Optional[BLEDevice] = None,
         white_mode: str = "temperature",
+        rgb_order: str = "RGB",
     ) -> None:
         if white_mode not in ("temperature", "rgb"):
             raise ValueError("white_mode must be 'temperature' or 'rgb'")
+        if rgb_order not in protocol.RGB_ORDERS:
+            raise ValueError("rgb_order must be a permutation of RGB")
         self.address = address
         self.white_mode = white_mode
+        self.rgb_order = rgb_order
         self.name = name or address
         self._connect_timeout = connect_timeout
         self._retries = max(1, retries)
@@ -171,7 +175,8 @@ class MelkDevice:
         await self._send(protocol.power(False))
 
     async def set_color(self, r: int, g: int, b: int) -> None:
-        await self._send(protocol.color(r, g, b))
+        channels = {"R": r, "G": g, "B": b}
+        await self._send(protocol.color(*(channels[channel] for channel in self.rgb_order)))
 
     async def set_brightness(self, percent: int) -> None:
         await self._send(protocol.brightness(percent))

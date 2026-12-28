@@ -29,6 +29,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .protocol import RGB_ORDERS
+
 CONFIG_PATH = Path(os.path.expanduser("~/.melk-led.toml"))
 
 
@@ -38,6 +40,7 @@ class Config:
     groups: dict[str, list[str]] = field(default_factory=dict)  # group -> aliases
     scenes: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     white_modes: dict[str, str] = field(default_factory=dict)  # alias -> temperature | rgb
+    rgb_orders: dict[str, str] = field(default_factory=dict)  # alias -> wire channel order
 
     def __post_init__(self) -> None:
         by_address: dict[str, str] = {}
@@ -50,6 +53,22 @@ class Config:
             if address in by_address and by_address[address] != mode:
                 raise ValueError(f"conflicting white modes for device {alias!r}")
             by_address[address] = mode
+
+        orders_by_address: dict[str, str] = {}
+        for alias, order in self.rgb_orders.items():
+            if alias not in self.devices:
+                raise ValueError(f"rgb_orders: unknown device alias {alias!r}")
+            if order not in RGB_ORDERS:
+                raise ValueError(f"rgb_orders.{alias} must be a permutation of RGB")
+            address = self.devices[alias].lower()
+            if orders_by_address.setdefault(address, order) != order:
+                raise ValueError(f"conflicting RGB orders for device {alias!r}")
+
+    def rgb_order(self, address: str) -> str:
+        for alias, order in self.rgb_orders.items():
+            if self.devices[alias].lower() == address.lower():
+                return order
+        return "RGB"
 
     def white_mode(self, address: str) -> str:
         """Choose the configured mode even when addressed through a group/raw UUID."""
@@ -93,4 +112,5 @@ def load(path: Path | None = None) -> Config:
         groups={k: list(v) for k, v in (raw.get("groups") or {}).items()},
         scenes=scenes,
         white_modes=dict(raw.get("white_modes") or {}),
+        rgb_orders=dict(raw.get("rgb_orders") or {}),
     )
