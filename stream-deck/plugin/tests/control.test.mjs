@@ -114,3 +114,41 @@ test('profile grid follows page, selected ID and removal',async()=>{
   c.library.pop();
   assert.doesNotMatch(image(),/Look 24/);
 });
+
+test('playback restores a manual colour and respects All Off',async()=>{
+  const api=fake(),base=api.call.bind(api);
+  api.call=async(path,body)=>path==='/alerts/take'?{event:'follow',remaining_ms:300}:base(path,body);
+  const c=new Control(api,{wait:async()=>{}});c.update(api.status);
+  const reactions={follow:{color:[150,0,255]}};
+  await c.color([1,2,3],30);
+  await c.nextAlert(reactions);
+  assert.deepEqual(api.calls.filter(x=>x.path==='/lights/color').map(x=>x.body.r),[1,150,1]);
+  await c.off();
+  const count=api.calls.length;
+  await c.nextAlert(reactions);
+  assert.equal(api.calls.length,count);
+});
+
+test('an incoming alert cannot supersede a Stop while polling',async()=>{
+  const api=fake(),base=api.call.bind(api);
+  let release;
+  api.call=async(path,body)=>path==='/alerts/take'?new Promise(r=>release=r):base(path,body);
+  const c=new Control(api,{wait:async()=>{}});c.update(api.status);
+  await c.color([1,2,3],0);
+  const poll=c.nextAlert({follow:{color:[150,0,255]}});
+  await c.stop();
+  release({event:'follow',remaining_ms:300});
+  await poll;
+  assert.equal(api.calls.filter(x=>x.path==='/lights/color').length,1);
+});
+
+test('an alert during window sync resumes the current source and only targets its assigned lights',async()=>{
+  const api=fake(),base=api.call.bind(api);
+  Object.assign(api.status.status,{running:true,send_to_lights:true,source_id:'window:42'});
+  api.call=async(path,body)=>path==='/alerts/take'?{event:'raid',remaining_ms:400}:base(path,body);
+  const c=new Control(api,{wait:async()=>{}});c.update(api.status);
+  await c.nextAlert({raid:{effect:32}});
+  assert.deepEqual(api.calls.filter(x=>x.path==='/lights/effect').map(x=>x.body.target),['left','right']);
+  assert.equal(api.calls.at(-2).path,'/sync/start-current');
+  assert.equal(api.status.status.running,true);
+});

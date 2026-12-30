@@ -1,4 +1,4 @@
-import {execFile} from 'node:child_process';
+import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -9,6 +9,7 @@ import {keyView,dialView,dialDefinitions,colors,effects} from './view.mjs';
 const run=promisify(execFile), support=path.join(os.homedir(),'Library/Application Support/MelkLED');
 const contexts=new Map(), cache=new Map(), api=new API();
 let library=[], lastRead=0, request=0;
+let alertsEnabled=false;
 let profiles=[], configuredProfiles=[], saveAllowed=true, saveChain=Promise.resolve(), pollBusy=false;
 let manualDesired=null, manualTimer, syncTicks=new Map(), tickTimer;
 const log=message=>fs.appendFile(path.join(support,'stream-deck-plugin.log'),`${new Date().toISOString()} ${String(message).slice(0,500)}\n`).catch(()=>{});
@@ -16,7 +17,7 @@ await fs.mkdir(support,{recursive:true});
 let look;
 try { look=JSON.parse(await fs.readFile(path.join(support,'stream-deck-look.json'),'utf8')); }
 catch(error) { if(error.code!=='ENOENT'){saveAllowed=false;log('Unreadable look file preserved; using memory-only defaults.');} }
-try { const config=JSON.parse(await fs.readFile(path.join(support,'stream-deck-dashboard.json'),'utf8'));configuredProfiles=Array.isArray(config.profiles)?config.profiles:[]; } catch {}
+try { const config=JSON.parse(await fs.readFile(path.join(support,'stream-deck-dashboard.json'),'utf8'));alertsEnabled=config.alertsEnabled===true;configuredProfiles=Array.isArray(config.profiles)?config.profiles:[]; } catch {}
 const args={};for(let n=2;n<process.argv.length;n+=2)args[process.argv[n]]=process.argv[n+1];
 const socket=new WebSocket('ws://127.0.0.1:'+args['-port']);
 function send(event,context,payload){if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({event,context,payload}));}
@@ -160,3 +161,30 @@ socket.addEventListener('message',event=>{
   }
 });
 setInterval(poll,400).unref();
+
+
+// Playback cues use the same serial coordinator as physical buttons.
+if(alertsEnabled){
+  socket.addEventListener('open',()=>{
+    const reader=spawn('/usr/bin/python3',[path.join(import.meta.dirname,'obs-follower.py'),'--send','--parent',String(process.pid)],
+      {stdio:['ignore','pipe','ignore']});
+    reader.on('error',()=>log('OBS reader could not start'));
+    reader.on('exit',code=>log('OBS reader exited: '+code));
+    reader.stdout.on('data',chunk=>log('OBS: '+chunk.toString().trim()));
+  });
+  const reactions={
+    follow:{color:[150,0,255]},subscription:{color:[255,175,15]},
+    gift:{effect:16},cheer:{color:[0,225,255]},tip:{color:[0,255,80]},raid:{effect:32}
+  };
+  let pollingAlert=false;
+  setInterval(async()=>{
+    if(pollingAlert||!control.snapshot.available||control.busy)return;
+    pollingAlert=true;
+    try{
+      const result=await control.nextAlert(reactions);
+      if(result)log('Alert completed: '+result);
+    }
+    catch(e){if(!(e instanceof Cancelled)&&control.problem!==e.message){control.problem=e.message;log(e.message);render();}}
+    finally{pollingAlert=false;}
+  },150).unref();
+}

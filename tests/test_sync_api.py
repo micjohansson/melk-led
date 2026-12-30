@@ -261,3 +261,20 @@ def test_duplicate_companion_registration_and_wrong_session_are_rejected(client)
     register(client)
     assert client.post("/sync/bridge/register").status_code == 409
     assert client.post("/sync/bridge/poll", json={"session": str(uuid4())}).status_code == 409
+
+
+def test_alert_playback_uses_latest_animation_and_expires(client):
+    queue = api.app.state.alerts
+    now = 10
+    queue.clock = lambda: now
+    cue = {"event": "follow", "id": str(uuid4()), "duration_ms": 3000}
+    assert client.post("/alerts/play", json=cue).json()["accepted"]
+    assert not client.post("/alerts/play", json=cue).json()["accepted"]
+    now += 1
+    assert client.post("/alerts/take").json()["remaining_ms"] == 2000
+    assert client.post("/alerts/take").json() is None
+    for duration in (10000, 500):
+        client.post("/alerts/play", json=dict(cue, id=str(uuid4()), duration_ms=duration))
+    now += 1
+    assert client.post("/alerts/take").json() is None
+    assert client.post("/alerts/play", json=dict(cue, event="start")).status_code == 422

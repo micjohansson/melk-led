@@ -143,3 +143,52 @@ there is no app launch per dial tick.
 - Stop/Off during a pulse and rapid dial changes; no delayed relighting.
 - Check navigation, Tools Stop API, then Connect again. Reopening the companion
   with remembered approval must restore control without starting capture.
+
+## Experimental local alert playback
+
+The Mac runs the broadcast overlay and lighting coordinator. The gameplay PC
+only sends NDI. Playback is disabled by default. For local development with
+the updated API and plugin installed, set `alertsEnabled` to true in the
+private dashboard JSON and restart Stream Deck. Select a manual colour on
+the Deck or start a saved Lights profile. With the service on loopback, test
+a three-second follow cue using the local API docs or this example.
+
+```sh
+curl -X POST http://127.0.0.1:8765/alerts/play -H 'Content-Type: application/json' \
+  -d '{"id":"a1307a81-2a45-4be8-857c-71fd622d2e35","event":"follow","duration_ms":3000}'
+```
+
+Supply a unique UUID per playback. The API ignores duplicate IDs for 60 seconds.
+The plugin polls /alerts/take and uses the remaining time. The latest pending
+cue replaces older ones. A running reaction finishes before another begins.
+Expired cues are discarded. Follow, subscription, cheer and tip use purple,
+gold, cyan and green. Gift uses rainbow and raid uses wave. Manual reactions
+target all configured lights. Preview, Off and unknown manual state skip cues.
+
+### StreamElements AlertBox playback via OBS
+
+The Base follower template uses the video playback hook in `follower-probe.js`.
+OBS blocked direct loopback fetches. Its browser source logs the fixed marker
+at error level, so this particular log entry is expected during playback.
+When alertsEnabled is true, Stream Deck starts the installed reader using
+/usr/bin/python3 and forwards new markers automatically. Restart Stream Deck
+after changing this setting. Avoid running a second forwarding process.
+For diagnostics, run `.venv/bin/python scripts/obs-follower.py` without
+arguments to observe playback without forwarding from that process. The reader expects a source named Browser, the default macOS
+OBS log directory. The original follower cue lasts 10 seconds. It skips old entries at launch and
+rotation. Logging can change across OBS releases. A hidden source may still
+play video. Skipping an animation does not end the timer early.
+
+In each additional AlertBox alert, enable custom CSS, open the editor and
+append [alert-probe.js](alert-probe.js) once at the end of the default JS
+that defines videoSrc, videoEl and imgEl. Keep the existing media setup.
+Set the event constant to SUBSCRIPTION (including resubs), GIFT (single
+and community gift variations), CHEER, TIP or RAID. A variation using the
+regular subscription template will also use its gold reaction. Never put
+viewer names, amounts or messages in the marker.
+
+The V2 marker uses the widget duration in seconds, capped at 15 seconds.
+The reader ignores malformed durations and repeats of the same event within
+one second. Emulate each event with OBS offline and check the reader output
+for the matching event and duration. Check both the graphic and the lights,
+then verify that the previous look or Visual Sync returns.

@@ -66,7 +66,7 @@ export class Control {
     const operation=(async()=>{
       await previous;
       this.check(g);
-      try { await fn(g); this.check(g); }
+      try { const result=await fn(g); this.check(g); return result; }
       catch(error) { if (!(error instanceof Cancelled) && g===this.generation) { this.problem=error.message; throw error; } }
       finally { if (g===this.generation) { this.busy=false; this.change(); } }
     })();
@@ -180,9 +180,21 @@ export class Control {
     for(let n=0;n<ms;n+=50) { this.check(g); await this.wait(Math.min(50,ms-n)); }
     this.check(g);
   }
-  pulse(kind) { return this.run('One-shot effect…',async g=>{
+  async nextAlert(reactions) {
+    const generation=this.generation;
+    const cue=await this.api.call('/alerts/take',{});
+    if(!cue || generation!==this.generation || this.busy)return;
+    const s=this.snapshot.status;
+    if(!this.snapshot.available || s.loading || s.stopping || this.snapshot.pending_command)return;
+    if(s.running ? !s.send_to_lights || !s.profile_id : !this.manualOwner || !this.look.power)return;
+    const reaction=reactions[cue.event];
+    if(!reaction)return;
+    return this.pulse('alert',{...reaction,end:Date.now()+cue.remaining_ms});
+  }
+  pulse(kind,alert) { return this.run('One-shot effect…',async g=>{
     const before=await this.status(g), previous=clone(this.look);
     const resume=Boolean(before.status.running && before.status.send_to_lights);
+    if(alert && (before.status.running ? !resume : !this.manualOwner || !previous.power))return;
     if (!resume && !previous.known) throw new Error('Choose a static look or use Power once before one-shot effects.');
     let targets=['all'];
     if(resume){
@@ -191,19 +203,24 @@ export class Control {
       const config=await this.api.call('/devices');this.check(g);
       targets=profileTargets(profile,config);
     }
+    if(alert && Date.now()>=alert.end)return;
     await this.stopNative(g);
     this.manualOwner=false;
     const cap=resume?before.status.settings.brightness:previous.brightness;
     const temporary={...previous,known:true,power:true,mode:'color',color:kind==='blue'?[30,90,255]:[255,145,30],brightness:Math.min(70,cap)};
     if(kind==='rainbow') { temporary.mode='effect'; temporary.effect=16; }
     this.look.known=false;
+    if(alert) {
+      if(alert.color)temporary.color=alert.color;
+      if(alert.effect!==undefined){temporary.mode='effect';temporary.effect=alert.effect;}
+    }
     await this.applyLook(temporary,g,targets); this.look=temporary; this.change();
     if(kind==='pulse') {
       for(const scale of [.35,.7,1,.7,.35]) {
         await this.write('brightness',{percent:Math.round(temporary.brightness*scale)},g,targets);
         await this.delay(200,g);
       }
-    } else await this.delay(kind==='rainbow'?2000:700,g);
+    } else await this.delay(alert?Math.max(0,alert.end-Date.now()):kind==='rainbow'?2000:700,g);
     const current=await this.status(g);
     if(current.status.source_id!==before.status.source_id || current.status.profile_id!==before.status.profile_id)
       throw new Error('Source changed during the effect; automatic restoration was cancelled.');
@@ -213,5 +230,6 @@ export class Control {
       await this.applyLook(previous,g); this.look=previous;this.manualOwner=true; this.message='Previous manual look restored';
     }
     this.save(this.look);
+    if(alert)return targets.join(', ')+' / '+this.message;
   }); }
 }
