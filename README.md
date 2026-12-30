@@ -136,6 +136,12 @@ melk-led-api          # serves http://127.0.0.1:8765
 
 `target` defaults to `all` if omitted.
 
+For a controller with a different RGB channel order, set its wire order
+under `[rgb_orders]` in `~/.melk-led.toml`. For example,
+`sign_warning = "GBR"` sends green, blue and red in that order for that
+controller. The API still accepts normal RGB values, and `GET /devices`
+reports the effective order. Restart the API after changing the setting.
+
 Open `http://127.0.0.1:8765/docs` for interactive API documentation. Restart
 the API after updating the checkout; an already-running server keeps its
 previous code loaded.

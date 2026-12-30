@@ -145,7 +145,8 @@ async def list_effects() -> dict:
 async def list_devices() -> dict:
     cfg = manager().config
     return {"devices": cfg.devices, "groups": cfg.groups,
-            "white_modes": {alias: cfg.white_mode(address) for alias, address in cfg.devices.items()}}
+            "white_modes": {alias: cfg.white_mode(address) for alias, address in cfg.devices.items()},
+            "rgb_orders": {alias: cfg.rgb_order(address) for alias, address in cfg.devices.items()}}
 
 
 @app.post("/lights/on")
