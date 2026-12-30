@@ -77,6 +77,7 @@ def install(source):
         shutil.make_archive(str(backups/('Stream-Deck-Plugin-'+datetime.now().strftime('%Y%m%dT%H%M%S%f'))),'zip',target)
     with tempfile.TemporaryDirectory(prefix='.melk-plugin-',dir=plugins) as temp:
         stage=Path(temp)/target.name;shutil.copytree(source,stage,ignore=shutil.ignore_patterns('tests'))
+        shutil.copyfile(ROOT/'scripts/obs-follower.py',stage/'bin/obs-follower.py')
         previous=Path(temp)/'Previous.sdPlugin'
         if target.exists():target.rename(previous)
         try:stage.rename(target)
